@@ -1,13 +1,13 @@
 import { defineConfig, devices } from '@playwright/test';
+import { url } from './tests/e2e/environment.ts';
 
-const port = 4100;
 const executablePath = process.env['PLAYWRIGHT_EXECUTABLE_PATH'];
 
 export default defineConfig({
   testDir: 'tests/e2e',
   forbidOnly: Boolean(process.env['CI']),
   use: {
-    baseURL: `http://127.0.0.1:${port}`,
+    baseURL: url,
     trace: 'retain-on-failure',
     // Set this to use an already installed Chrome instead of Playwright's own download.
     launchOptions: executablePath ? { executablePath } : {},
@@ -17,10 +17,10 @@ export default defineConfig({
     { name: 'phone', use: { ...devices['Pixel 7'] } },
   ],
   webServer: {
-    // Runs the real server with the built web app, as in production.
-    command: 'node --env-file-if-exists=.env apps/server/src/index.ts',
-    env: { PORT: String(port), LOG_LEVEL: 'warn' },
-    url: `http://127.0.0.1:${port}/api/health`,
+    command: 'node --env-file-if-exists=.env tests/e2e/server.ts',
+    url: `${url}/api/health`,
     reuseExistingServer: false,
+    // Gives the server time to remove its database.
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
   },
 });

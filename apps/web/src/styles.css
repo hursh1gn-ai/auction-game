@@ -1,22 +1,66 @@
 @import 'tailwindcss';
 
 @theme {
+  --font-sans: 'Barlow', system-ui, sans-serif;
+  --font-display: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
   --color-ink: #0b1020;
   --color-panel: #141b30;
-  --color-line: #2a3554;
+  --color-raised: #1c2541;
+  --color-line: #2f3b5e;
+  --color-field-line: #6b7aa6;
   --color-text: #eef2ff;
   --color-muted: #a9b4d0;
   --color-accent: #5b9dff;
+  --color-accent-strong: #82b4ff;
+  --color-gold: #f3c76b;
   --color-good: #4fd6a0;
-  --color-bad: #ff8f8f;
+  --color-bad: #ff9a9a;
 }
 
-body {
-  background: var(--color-ink);
-  color: var(--color-text);
+@layer base {
+  body {
+    background: var(--color-ink);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-accent-strong);
+    outline-offset: 3px;
+  }
+  /* The page body takes focus after navigation for screen readers. It needs no visible ring. */
+  main:focus {
+    outline: none;
+  }
 }
 
-:focus-visible {
-  outline: 3px solid var(--color-accent);
-  outline-offset: 3px;
+@utility panel {
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  background: var(--color-panel);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+[data-reduced-motion='true'] *,
+[data-reduced-motion='true'] ::before,
+[data-reduced-motion='true'] ::after {
+  transition: none !important;
+  animation: none !important;
 }

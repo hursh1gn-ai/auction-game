@@ -23,7 +23,13 @@ export async function seedDemoCatalogue({ db }: Database) {
     const values = demoItems.map(({ category, tags, ...item }) => {
       const categoryId = idBySlug.get(category);
       if (!categoryId) throw new Error(`Demo item ${item.slug} has unknown category ${category}`);
-      return { ...item, categoryId, tags: ['demo', ...tags], status: 'PUBLISHED' as const };
+      return {
+        ...item,
+        categoryId,
+        imageKey: item.slug.replace(/^demo-(.*)$/, 'demo/$1.svg'),
+        tags: ['demo', ...tags],
+        status: 'PUBLISHED' as const,
+      };
     });
     await tx
       .insert(catalogueItems)
@@ -34,6 +40,7 @@ export async function seedDemoCatalogue({ db }: Database) {
           name: sql`excluded.name`,
           description: sql`excluded.description`,
           categoryId: sql`excluded.category_id`,
+          imageKey: sql`excluded.image_key`,
           startingPrice: sql`excluded.starting_price`,
           tags: sql`excluded.tags`,
           metadata: sql`excluded.metadata`,

@@ -17,6 +17,16 @@ PostgreSQL is the only source of truth. There is no Redis until a second server 
 
 The server runs its TypeScript directly with Node's type stripping, so only the web app has a build step.
 
+## Accounts
+
+`apps/server/src/routes/auth.ts` checks input, passes it to Better Auth and translates the answer. Better Auth hashes
+passwords and stores sessions in PostgreSQL. The browser holds only an HttpOnly cookie. Every protected route calls
+`requireUser`, which reads the session and the account status from the database, so a suspension takes effect on the next
+request.
+
+Rate limits use the connection's address. The server sets that itself and ignores forwarded addresses unless
+`TRUSTED_PROXY_HOPS` says how many proxies to trust.
+
 ## Match states (_planned_, M3 and M4)
 
 | From        | To                              | Cause                                              |

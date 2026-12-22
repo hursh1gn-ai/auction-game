@@ -7,6 +7,10 @@ const configSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  /** Signs session cookies. Changing it signs everyone out. */
+  AUTH_SECRET: z.string().min(32),
+  /** How many reverse proxies sit in front of the server. Needed to find each player's real address. */
+  TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
 });
 export type Config = z.infer<typeof configSchema>;
 
@@ -17,6 +21,9 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     const config = result.data;
     if (config.NODE_ENV === 'production' && !config.APP_URL.startsWith('https://')) {
       throw new Error('Invalid environment variables: APP_URL must use https in production.');
+    }
+    if (config.NODE_ENV === 'production' && config.AUTH_SECRET.includes('local-development-only')) {
+      throw new Error('Invalid environment variables: AUTH_SECRET still has its example value.');
     }
     return config;
   }

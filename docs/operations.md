@@ -27,6 +27,12 @@ No host is chosen, and nothing has been deployed. The steps on any Node.js host 
 
 Run one server process only. Several need shared coordination that is not built.
 
+## Before launch
+
+- Connect an email service by writing another `Mailer` in `apps/server/src/mailer.ts`, then verify email addresses.
+- Set `TRUSTED_PROXY_HOPS` to the host's number of proxies. Too high lets players dodge rate limits by faking an address,
+  and too low makes everyone share one limit.
+
 ## Rolling back
 
 Deploy the previous version of the code. Migrations are not reversed automatically, so make each one work with the

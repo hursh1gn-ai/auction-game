@@ -1,0 +1,30 @@
+import { z } from 'zod';
+
+export const errorCodes = [
+  'BAD_REQUEST',
+  'INVALID_INPUT',
+  'UNKNOWN_ORIGIN',
+  'NOT_SIGNED_IN',
+  'NOT_FOUND',
+  'RATE_LIMITED',
+  'INTERNAL_ERROR',
+  'EMAIL_TAKEN',
+  'USERNAME_TAKEN',
+  'WRONG_CREDENTIALS',
+  'WRONG_PASSWORD',
+  'ACCOUNT_BLOCKED',
+  'RESET_LINK_INVALID',
+  'RESET_UNAVAILABLE',
+  'DISPLAY_NAME_COOLDOWN',
+] as const;
+export type ErrorCode = (typeof errorCodes)[number];
+
+export const errorResponseSchema = z.object({
+  error: z.object({
+    code: z.enum(errorCodes),
+    message: z.string(),
+    requestId: z.string(),
+    /** Messages for individual form fields, keyed by field name. */
+    fields: z.record(z.string(), z.string()).optional(),
+  }),
+});

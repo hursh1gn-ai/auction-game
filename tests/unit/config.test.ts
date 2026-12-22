@@ -2,10 +2,14 @@ import { loadConfig } from '@auction/server/config';
 import { describe, expect, it } from 'vitest';
 
 const DATABASE_URL = 'postgresql://user:hunter2@localhost:5432/auction';
+const AUTH_SECRET = 'unit-test-secret-of-at-least-32-characters';
 
 describe('loadConfig', () => {
   it('applies local defaults', () => {
-    expect(loadConfig({ DATABASE_URL })).toMatchObject({ NODE_ENV: 'development', PORT: 4000 });
+    expect(loadConfig({ DATABASE_URL, AUTH_SECRET })).toMatchObject({
+      NODE_ENV: 'development',
+      PORT: 4000,
+    });
   });
 
   it('names a missing variable', () => {
@@ -19,8 +23,21 @@ describe('loadConfig', () => {
   });
 
   it('requires https in production', () => {
-    const env = { NODE_ENV: 'production', DATABASE_URL };
+    const env = { NODE_ENV: 'production', DATABASE_URL, AUTH_SECRET };
     expect(() => loadConfig({ ...env, APP_URL: 'http://game.example' })).toThrow('https');
     expect(loadConfig({ ...env, APP_URL: 'https://game.example' }).NODE_ENV).toBe('production');
+  });
+
+  it('refuses a short secret, and the example secret in production', () => {
+    expect(() => loadConfig({ DATABASE_URL, AUTH_SECRET: 'short' })).toThrow(
+      'AUTH_SECRET is invalid',
+    );
+    const env = {
+      NODE_ENV: 'production',
+      APP_URL: 'https://game.example',
+      DATABASE_URL,
+      AUTH_SECRET: 'local-development-only-secret-replace-elsewhere',
+    };
+    expect(() => loadConfig(env)).toThrow('example value');
   });
 });

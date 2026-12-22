@@ -1,34 +1,54 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import type { Database } from '@auction/database';
+import type { ErrorCode, Health } from '@auction/shared';
 import helmet from '@fastify/helmet';
 import fastifyStatic from '@fastify/static';
-import type { Health } from '@auction/shared';
 import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
+import { createAuth } from './auth.ts';
+import type { Config } from './config.ts';
+import { AppError } from './errors.ts';
+import type { Mailer } from './mailer.ts';
+import { registerAuthRoutes } from './routes/auth.ts';
+import { registerCatalogueRoutes } from './routes/catalogue.ts';
+import { registerMeRoutes } from './routes/me.ts';
+import { createRequireUser } from './session.ts';
 
 const defaultWebRoot = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
 export interface AppOptions {
-  /** Resolves when the database answers, rejects when it does not. */
-  pingDatabase: () => Promise<void>;
+  config: Config;
+  database: Database;
+  /** Null when no email can be sent. */
+  mailer?: Mailer | null;
   logger?: FastifyServerOptions['logger'];
   /** Folder with the built web app. Skipped when it does not exist, as in development. */
   webRoot?: string;
-  /** True when players reach the app over HTTPS. */
-  https?: boolean;
 }
 
-const errorBody = (code: string, message: string, requestId: string) => ({
-  error: { code, message, requestId },
-});
+const errorBody = (
+  code: ErrorCode,
+  message: string,
+  requestId: string,
+  fields?: Record<string, string>,
+) => ({ error: { code, message, requestId, ...(fields && { fields }) } });
 
 export async function buildApp({
-  pingDatabase,
+  config,
+  database,
+  mailer = null,
   logger = false,
   webRoot = defaultWebRoot,
-  https = false,
 }: AppOptions) {
-  const app = Fastify({ logger, genReqId: () => randomUUID() });
+  const app = Fastify({
+    logger,
+    genReqId: () => randomUUID(),
+    trustProxy: (_address, hop) => hop < config.TRUSTED_PROXY_HOPS,
+    bodyLimit: 64 * 1024,
+  });
+  const { origin } = new URL(config.APP_URL);
+  const https = origin.startsWith('https://');
 
   await app.register(helmet, {
     hsts: https,
@@ -42,7 +62,12 @@ export async function buildApp({
     },
   });
 
-  app.setErrorHandler((error: FastifyError, request, reply) => {
+  app.setErrorHandler((error: FastifyError | AppError, request, reply) => {
+    if (error instanceof AppError) {
+      return reply
+        .status(error.statusCode)
+        .send(errorBody(error.code, error.message, request.id, error.fields));
+    }
     const status = error.statusCode ?? 500;
     if (status >= 400 && status < 500) {
       return reply
@@ -55,14 +80,22 @@ export async function buildApp({
       .send(errorBody('INTERNAL_ERROR', 'Something went wrong. Please try again.', request.id));
   });
 
+  app.addHook('onRequest', async (request, reply) => {
+    if (!request.url.startsWith('/api/')) return;
+    reply.header('cache-control', 'no-store');
+    // Browsers name the page that sent a request, which stops other sites acting for a player.
+    if (!['GET', 'HEAD'].includes(request.method) && request.headers.origin !== origin) {
+      throw new AppError(403, 'UNKNOWN_ORIGIN', `Open the game at ${origin} and try again.`);
+    }
+  });
+
   /** Is the process running? Deliberately ignores the database so an outage does not cause restarts. */
   app.get('/api/live', { logLevel: 'warn' }, () => ({ status: 'ok' }));
 
   /** Can the app do useful work? */
   app.get('/api/health', { logLevel: 'warn' }, async (request, reply): Promise<Health> => {
-    reply.header('cache-control', 'no-store');
     try {
-      await pingDatabase();
+      await database.ping();
       return { status: 'ok', database: 'up' };
     } catch (error) {
       request.log.error({ err: error }, 'database health check failed');
@@ -70,6 +103,12 @@ export async function buildApp({
       return { status: 'unavailable', database: 'down' };
     }
   });
+
+  const auth = createAuth({ config, database, mailer, log: app.log });
+  const requireUser = createRequireUser(auth);
+  registerAuthRoutes(app, auth);
+  registerMeRoutes(app, database, requireUser);
+  registerCatalogueRoutes(app, database, requireUser);
 
   const hasWebApp = existsSync(webRoot);
   if (hasWebApp) await app.register(fastifyStatic, { root: webRoot });

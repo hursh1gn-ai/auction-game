@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     "./app": "./src/app.ts",
-    "./config": "./src/config.ts"
+    "./config": "./src/config.ts",
+    "./mailer": "./src/mailer.ts"
   },
   "scripts": {
     "dev": "node --watch --env-file-if-exists=../../.env src/index.ts"
@@ -15,6 +16,8 @@
     "@auction/shared": "workspace:*",
     "@fastify/helmet": "^13.2.1",
     "@fastify/static": "^11.0.0",
+    "better-auth": "^1.7.31",
+    "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.10",
     "zod": "^4.6.7"
   }

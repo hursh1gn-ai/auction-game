@@ -3,8 +3,9 @@
 A real-time multiplayer auction game played with fictional credits. The server is the auctioneer: it decides
 every bid, timer, budget and result, and the browser only shows state and sends commands.
 
-**Current milestone: M0, project setup.** The app starts, connects to its database and reports its health.
-Accounts, rooms and bidding do not exist yet. See [the checklist](docs/requirements-checklist.md).
+**Current milestone: M2, accounts and catalogue.** You can create an account, sign in, reset a password, edit your
+profile and browse the demo catalogue. Rooms and bidding do not exist yet. See
+[the checklist](docs/requirements-checklist.md).
 
 ## Run it
 
@@ -22,35 +23,42 @@ You need [Node.js](https://nodejs.org) 22.18 or newer, [pnpm](https://pnpm.io/in
    pnpm dev
    ```
 
-3. Open <http://localhost:3000>. It should say "Server and database are running".
+3. Open <http://localhost:3000> and create an account. Any email address works, because nothing is sent.
+
+Password reset emails are saved as text files in the `.outbox` folder. Open the newest one to find the link.
+
+If you set up an earlier version, copy the new lines from `.env.example` into `.env`, then run `pnpm install`,
+`pnpm db:migrate` and `pnpm db:seed` again.
 
 To use your own PostgreSQL 16 instead of Docker, skip `pnpm db:up` and set `DATABASE_URL` in `.env`.
 
 ## Commands
 
-| Command                 | What it does                                                       |
-| ----------------------- | ------------------------------------------------------------------ |
-| `pnpm dev`              | Web app on port 3000 and server on port 4000, reloading on changes |
-| `pnpm build`            | Builds the web app                                                 |
-| `pnpm start`            | Runs the server, which also serves the built web app, on port 4000 |
-| `pnpm check`            | Formatting, lint, types and unit tests                             |
-| `pnpm test:integration` | Database tests, each run in its own temporary database             |
-| `pnpm test:e2e`         | Browser tests. First run `pnpm exec playwright install chromium`   |
-| `pnpm db:generate`      | Writes a new migration after `database/src/schema.ts` changes      |
-| `pnpm db:down`          | Stops PostgreSQL and keeps its data                                |
+| Command                 | What it does                                                                                   |
+| ----------------------- | ---------------------------------------------------------------------------------------------- |
+| `pnpm dev`              | Web app on port 3000 and server on port 4000, reloading on changes                             |
+| `pnpm build`            | Builds the web app                                                                             |
+| `pnpm start`            | Runs the server with the built web app on port 4000. Set `APP_URL=http://localhost:4000` first |
+| `pnpm check`            | Formatting, lint, types and unit tests                                                         |
+| `pnpm test:integration` | Database tests, each run in its own temporary database                                         |
+| `pnpm test:e2e`         | Browser tests. First run `pnpm exec playwright install chromium`                               |
+| `pnpm db:generate`      | Writes a new migration after `database/src/schema.ts` changes                                  |
+| `pnpm db:down`          | Stops PostgreSQL and keeps its data                                                            |
 
 The integration tests need a database user that may create databases. The Docker one can.
 
 ## Settings
 
-| Variable       | Default                 | Meaning                                                |
-| -------------- | ----------------------- | ------------------------------------------------------ |
-| `DATABASE_URL` | none, required          | PostgreSQL address                                     |
-| `NODE_ENV`     | `development`           | `development`, `test` or `production`                  |
-| `APP_URL`      | `http://localhost:3000` | Address players use. Must be https in production       |
-| `HOST`         | `127.0.0.1`             | Address the server listens on. Hosting needs `0.0.0.0` |
-| `PORT`         | `4000`                  | Port the server listens on                             |
-| `LOG_LEVEL`    | `info`                  | How much is logged                                     |
+| Variable             | Default                 | Meaning                                                                                 |
+| -------------------- | ----------------------- | --------------------------------------------------------------------------------------- |
+| `DATABASE_URL`       | none, required          | PostgreSQL address                                                                      |
+| `NODE_ENV`           | `development`           | `development`, `test` or `production`                                                   |
+| `APP_URL`            | `http://localhost:3000` | The exact address players open. Must be https in production                             |
+| `HOST`               | `127.0.0.1`             | Address the server listens on. Hosting needs `0.0.0.0`                                  |
+| `PORT`               | `4000`                  | Port the server listens on                                                              |
+| `LOG_LEVEL`          | `info`                  | How much is logged                                                                      |
+| `AUTH_SECRET`        | none, required          | Signs session cookies. At least 32 characters. Changing it signs everyone out           |
+| `TRUSTED_PROXY_HOPS` | `0`                     | Reverse proxies in front of the server. If it is wrong, rate limits misjudge who is who |
 
 ## Where things are
 
@@ -64,7 +72,9 @@ The integration tests need a database user that may create databases. The Docker
 
 ## Known limits
 
+- No email service is connected. In production, password reset answers that it is not available.
+- Email addresses are not verified, so an account can be created with someone else's address.
 - The CI workflow has not run yet, because the code is not on GitHub.
 - `pnpm db:up` has not been tested. Development so far used PostgreSQL 16 without Docker.
 
-Next: M1, the screens and navigation.
+Next: M3, rooms and the lobby.

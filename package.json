@@ -29,6 +29,7 @@
     "@auction/database": "workspace:*",
     "@auction/server": "workspace:*",
     "@auction/shared": "workspace:*",
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^22.20.8",

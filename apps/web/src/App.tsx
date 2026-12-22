@@ -1,50 +1,68 @@
-import { type ServerStatus, useHealth } from './useHealth.ts';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { Navigate, Outlet, Route, Routes, useLocation, useSearchParams } from 'react-router';
+import { meQuery } from './api.ts';
+import { Layout } from './components/Layout.tsx';
+import { Failure, Loading } from './components/ui.tsx';
+import { CataloguePage } from './pages/Catalogue.tsx';
+import { DashboardPage } from './pages/Dashboard.tsx';
+import { ForgotPasswordPage, ResetPasswordPage } from './pages/ResetPassword.tsx';
+import { ItemPage } from './pages/Item.tsx';
+import { LandingPage } from './pages/Landing.tsx';
+import { NotFoundPage } from './pages/NotFound.tsx';
+import { ProfilePage } from './pages/Profile.tsx';
+import { RulesPage } from './pages/Rules.tsx';
+import { SettingsPage } from './pages/Settings.tsx';
+import { SignInPage, SignUpPage } from './pages/SignIn.tsx';
 
-const statusText: Record<ServerStatus, { icon: string; text: string; color: string }> = {
-  checking: { icon: '…', text: 'Checking the server', color: 'text-muted' },
-  ready: { icon: '✓', text: 'Server and database are running', color: 'text-good' },
-  'database-down': {
-    icon: '!',
-    text: 'The server is running, but it cannot reach the database',
-    color: 'text-bad',
-  },
-  unreachable: { icon: '!', text: 'The server is not responding', color: 'text-bad' },
-};
+/** Only addresses inside this app are allowed, so a crafted link cannot send a player elsewhere. */
+const safeNext = (next: string | null) => (next && /^\/[^/\\]/.test(next) ? next : '/dashboard');
+
+function MembersOnly() {
+  const me = useQuery(meQuery);
+  const { pathname, search } = useLocation();
+  if (me.isPending) return <Loading label="Loading your account" />;
+  if (me.data === undefined) return <Failure error={me.error} onRetry={() => void me.refetch()} />;
+  if (!me.data)
+    return <Navigate to={`/signin?next=${encodeURIComponent(pathname + search)}`} replace />;
+  return <Outlet context={me.data} />;
+}
+
+function VisitorsOnly() {
+  const me = useQuery(meQuery);
+  const [params] = useSearchParams();
+  if (me.isPending) return <Loading label="Loading" />;
+  if (me.data) return <Navigate to={safeNext(params.get('next'))} replace />;
+  return <Outlet />;
+}
 
 export function App() {
-  const { status, retry } = useHealth();
-  const { icon, text, color } = statusText[status];
+  const me = useQuery(meQuery);
+  const reducedMotion = me.data?.settings.reducedMotion ?? false;
+  useEffect(() => {
+    document.documentElement.dataset['reducedMotion'] = String(reducedMotion);
+  }, [reducedMotion]);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-8 px-5 py-12">
-      <header className="space-y-4">
-        <h1 className="text-4xl font-bold tracking-tight text-balance sm:text-6xl">
-          Outbid your friends, live.
-        </h1>
-        <p className="max-w-prose text-lg text-muted">
-          A multiplayer auction game played with fictional credits. Accounts, rooms and bidding are
-          still being built and are not available yet.
-        </p>
-      </header>
-      <section
-        aria-label="System status"
-        className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-panel p-5"
-      >
-        <p role="status" className={`flex min-h-11 items-center gap-3 font-medium ${color}`}>
-          <span aria-hidden="true">{icon}</span>
-          {text}
-        </p>
-        {status !== 'ready' && (
-          <button
-            type="button"
-            onClick={retry}
-            disabled={status === 'checking'}
-            className="min-h-11 rounded-lg bg-accent px-5 font-semibold text-ink disabled:opacity-60"
-          >
-            Check again
-          </button>
-        )}
-      </section>
-    </main>
+    <Routes>
+      <Route element={<Layout me={me.data ?? null} />}>
+        <Route element={<VisitorsOnly />}>
+          <Route index element={<LandingPage />} />
+          <Route path="signin" element={<SignInPage />} />
+          <Route path="signup" element={<SignUpPage />} />
+        </Route>
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="reset-password" element={<ResetPasswordPage />} />
+        <Route path="rules" element={<RulesPage />} />
+        <Route element={<MembersOnly />}>
+          <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="catalogue" element={<CataloguePage />} />
+          <Route path="catalogue/:slug" element={<ItemPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="settings" element={<SettingsPage />} />
+        </Route>
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
   );
 }

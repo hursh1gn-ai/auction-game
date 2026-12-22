@@ -1,6 +1,8 @@
+import { fileURLToPath } from 'node:url';
 import { createDatabase } from '@auction/database';
 import { buildApp } from './app.ts';
 import { type Config, loadConfig } from './config.ts';
+import { createOutboxMailer } from './mailer.ts';
 
 function readConfig(): Config {
   try {
@@ -16,8 +18,13 @@ const database = createDatabase(config.DATABASE_URL, {
   onIdleError: (error) => app.log.error({ err: error }, 'database connection lost'),
 });
 const app = await buildApp({
-  pingDatabase: database.ping,
-  https: config.APP_URL.startsWith('https://'),
+  config,
+  database,
+  // No email service is connected yet, so production has no password reset.
+  mailer:
+    config.NODE_ENV === 'production'
+      ? null
+      : createOutboxMailer(fileURLToPath(new URL('../../../.outbox', import.meta.url))),
   logger: {
     level: config.LOG_LEVEL,
     redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
