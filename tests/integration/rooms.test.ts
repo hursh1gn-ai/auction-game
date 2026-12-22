@@ -77,8 +77,8 @@ describe('creating and joining', () => {
 
   it.each([
     [{ config: { startingBudget: -5 } }, 'config.startingBudget'],
-    [{ config: { itemCount: 25 } }, 'config.itemCount'],
-    [{ config: { itemCount: 7, categorySlug: 'cars' } }, 'config.itemCount'],
+    [{ config: { itemCount: 51 } }, 'config.itemCount'],
+    [{ config: { itemCount: 50, categorySlug: 'cars' } }, 'config.itemCount'],
     [{ name: ' a ' }, 'name'],
   ])('refuses %j and names the field', async (change, field) => {
     const host = await newPlayer();

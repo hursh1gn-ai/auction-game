@@ -1,0 +1,417 @@
+# One company per line: name | country | starting price in credits | description
+# Prices are made up and say nothing about what a company is worth.
+[cars] Cars | Companies that make cars and motorcycles.
+Toyota | Japan | 9000 | Known for the Corolla, the Prius and the Land Cruiser.
+Volkswagen | Germany | 8000 | Known for the Beetle, the Golf and the Polo.
+Ford | USA | 7000 | Known for the Model T, the Mustang and the F-150.
+Honda | Japan | 7000 | Known for the Civic, the City and its motorcycles.
+Hyundai | South Korea | 6500 | Known for the Creta, the Tucson and the Ioniq 5.
+Kia | South Korea | 5500 | Known for the Seltos, the Sportage and the EV6.
+Nissan | Japan | 5000 | Known for the Leaf, the Qashqai and the GT-R.
+BMW | Germany | 8500 | Known for the 3 Series, the X5 and its motorcycles.
+Mercedes-Benz | Germany | 9000 | Known for the S-Class, the G-Class and the Sprinter.
+Audi | Germany | 7500 | Known for the A4, the Q5 and its four rings.
+Porsche | Germany | 8500 | Known for the 911, the Cayenne and the Taycan.
+Ferrari | Italy | 9500 | Known for the F40, the Enzo and its Formula One team.
+Lamborghini | Italy | 9000 | Known for the Miura, the Countach and the Urus.
+Maserati | Italy | 6000 | Known for the Quattroporte and the GranTurismo.
+Fiat | Italy | 3500 | Known for the 500, the Panda and the Uno.
+Tesla | USA | 9500 | Known for the Model S, the Model 3 and the Model Y.
+Chevrolet | USA | 5500 | Known for the Corvette, the Camaro and the Silverado.
+Cadillac | USA | 5000 | Known for the Escalade and the Eldorado.
+Jeep | USA | 5500 | Known for the Wrangler, the Cherokee and the Compass.
+General Motors | USA | 7000 | Owns Chevrolet, Buick, GMC and Cadillac.
+Tata Motors | India | 6500 | Known for the Nexon, the Punch and the Harrier.
+Mahindra | India | 6000 | Known for the Thar, the Scorpio and its tractors.
+Maruti Suzuki | India | 6500 | Known for the 800, the Swift and the WagonR.
+Suzuki | Japan | 4500 | Known for the Swift, the Jimny and its motorcycles.
+Volvo | Sweden | 5500 | Known for the XC90, the XC60 and the three-point seat belt.
+Škoda | Czechia | 4000 | Known for the Octavia, the Superb and the Kushaq.
+Seat | Spain | 3000 | Known for the Ibiza and the Leon.
+Renault | France | 4500 | Known for the Clio, the Duster and the Kwid.
+Peugeot | France | 4000 | Known for the 205, the 208 and the 3008.
+Citroën | France | 3500 | Known for the 2CV, the DS and the C3.
+BYD | China | 7500 | Known for the Seal, the Dolphin and the Atto 3.
+MG | United Kingdom | 3500 | Known for the MGB, the Hector and the ZS.
+Mini | United Kingdom | 4000 | Known for the Mini Cooper and the Countryman.
+Rolls-Royce | United Kingdom | 9000 | Known for the Phantom, the Ghost and the Spectre.
+Bentley | United Kingdom | 8500 | Known for the Continental GT and the Bentayga.
+Aston Martin | United Kingdom | 8000 | Known for the DB5, the Vantage and the DBX.
+McLaren | United Kingdom | 8000 | Known for the F1, the P1 and its racing team.
+Jaguar | United Kingdom | 5500 | Known for the E-Type, the XJ and the F-Type.
+Land Rover | United Kingdom | 6500 | Known for the Defender and the Range Rover.
+Bugatti | France | 9500 | Known for the Veyron and the Chiron.
+Koenigsegg | Sweden | 8500 | Known for the Agera and the Jesko.
+Mazda | Japan | 4000 | Known for the MX-5, the RX-7 and the CX-5.
+Subaru | Japan | 4000 | Known for the Impreza, the Forester and the Outback.
+Mitsubishi | Japan | 4000 | Known for the Lancer Evolution and the Pajero.
+Ducati | Italy | 4500 | Known for the Monster and the Panigale motorcycles.
+KTM | Austria | 3000 | Known for the Duke and its off-road motorcycles.
+Royal Enfield | India | 4000 | Known for the Bullet, the Classic and the Himalayan.
+Hero MotoCorp | India | 4000 | Known for the Splendor and the Passion motorcycles.
+Bajaj Auto | India | 4500 | Known for the Pulsar, the Chetak and its rickshaws.
+
+[electronics] Electronics | Companies that make devices and the chips inside them.
+Apple | USA | 9500 | Known for the iPhone, the iPad and the Mac.
+Samsung | South Korea | 9000 | Known for Galaxy phones, televisions and memory chips.
+Nvidia | USA | 9500 | Known for GeForce graphics cards and chips for AI.
+LG | South Korea | 6500 | Known for televisions, fridges and washing machines.
+Sony | Japan | 8500 | Known for the PlayStation, the Walkman and its cameras.
+Intel | USA | 7000 | Known for the processors in many computers.
+AMD | USA | 7500 | Known for Ryzen processors and Radeon graphics cards.
+Qualcomm | USA | 7000 | Known for the Snapdragon chips in many phones.
+TSMC | Taiwan | 9000 | Makes chips that other companies design.
+Broadcom | USA | 7500 | Makes chips for networks, phones and data centres.
+Arm | United Kingdom | 7000 | Designs the processors used in most phones.
+MediaTek | Taiwan | 5000 | Known for the Dimensity chips in many phones.
+Micron | USA | 5500 | Makes memory for phones, computers and servers.
+STMicroelectronics | Switzerland | 4000 | Makes chips for cars, phones and machines.
+Dell | USA | 6000 | Known for XPS laptops, Alienware and servers.
+HP | USA | 6000 | Known for laptops, desktop computers and printers.
+Lenovo | China | 6000 | Known for the ThinkPad and the Yoga laptops.
+Asus | Taiwan | 5000 | Known for ZenBook laptops and its ROG gaming range.
+Acer | Taiwan | 4500 | Known for Aspire laptops and its Predator gaming range.
+MSI | Taiwan | 3500 | Known for gaming laptops and graphics cards.
+Razer | USA | 3500 | Known for gaming mice, keyboards and laptops.
+Corsair | USA | 3000 | Known for computer memory, cases and keyboards.
+Logitech | Switzerland | 4500 | Known for mice, keyboards and webcams.
+Xiaomi | China | 6000 | Known for Redmi phones and smart home devices.
+OnePlus | China | 4500 | Known for its Android phones and earbuds.
+Oppo | China | 4500 | Known for the Find and the Reno phones.
+Vivo | China | 4500 | Known for its V series and X series phones.
+Huawei | China | 6000 | Known for phones, watches and phone network equipment.
+Motorola | USA | 4500 | Known for the Razr and the first handheld mobile phone.
+Nokia | Finland | 5000 | Known for the 3310 and phone network equipment.
+Panasonic | Japan | 5000 | Known for batteries, televisions and Lumix cameras.
+Hitachi | Japan | 5000 | Known for trains, lifts and power equipment.
+Toshiba | Japan | 4000 | Known for its early laptops and flash memory.
+Sharp | Japan | 3500 | Known for televisions and Aquos phones.
+Philips | Netherlands | 5000 | Known for shavers, lamps and hospital scanners.
+Bosch | Germany | 5500 | Known for car parts, power tools and dishwashers.
+Canon | Japan | 5000 | Known for EOS cameras and printers.
+Nikon | Japan | 4500 | Known for its cameras, lenses and microscopes.
+Fujifilm | Japan | 4500 | Known for Instax cameras and the X series.
+Leica | Germany | 5500 | Known for its M series cameras and lenses.
+GoPro | USA | 2500 | Known for small cameras used in action sports.
+DJI | China | 5500 | Known for the Mavic and the Mini drones.
+Garmin | USA | 4000 | Known for sports watches and satellite navigation.
+Fitbit | USA | 2500 | Known for bands that count your steps.
+Bose | USA | 4500 | Known for noise-cancelling headphones and speakers.
+JBL | USA | 3500 | Known for portable speakers and studio sound.
+Sonos | USA | 3500 | Known for speakers that play together around the home.
+Sennheiser | Germany | 3500 | Known for its headphones and microphones.
+boAt | India | 3000 | Known for earphones, speakers and smartwatches.
+Havells | India | 3500 | Known for fans, switches and cables.
+Epson | Japan | 3000 | Known for its printers and projectors.
+Cisco | USA | 7000 | Known for the equipment that connects networks.
+Ericsson | Sweden | 4500 | Known for phone network equipment.
+Raspberry Pi | United Kingdom | 3000 | Known for tiny, cheap computers used in classrooms.
+
+[food-and-drinks] Food and drinks | Companies that fill the shelves, and places to eat.
+Coca-Cola | USA | 9000 | Known for Coke, Fanta and Sprite.
+PepsiCo | USA | 8500 | Known for Pepsi, Lay's and Doritos.
+Nestlé | Switzerland | 8500 | Known for KitKat, Maggi and Nescafé.
+Ferrero | Italy | 6000 | Known for Nutella, Kinder and Ferrero Rocher.
+Cadbury | United Kingdom | 5500 | Known for Dairy Milk, 5 Star and Creme Eggs.
+Mars | USA | 6500 | Known for M&M's, Snickers and Twix.
+Hershey | USA | 5000 | Known for its chocolate bars and Hershey's Kisses.
+Lindt | Switzerland | 4500 | Known for Lindor truffles and gold chocolate bunnies.
+Chupa Chups | Spain | 2000 | Known for lollipops with a logo by Salvador Dali.
+Kellogg's | USA | 5000 | Known for Corn Flakes, Chocos and Frosties.
+Heinz | USA | 5000 | Known for tomato ketchup and baked beans.
+Danone | France | 5000 | Known for Activia yogurt and Evian water.
+Barilla | Italy | 3500 | Known for its pasta and sauces.
+Red Bull | Austria | 6500 | Known for energy drinks and two racing teams.
+Monster Energy | USA | 5000 | Known for energy drinks in tall cans.
+McDonald's | USA | 9000 | Known for the Big Mac, the Happy Meal and fries.
+Burger King | USA | 6000 | Known for the Whopper.
+KFC | USA | 6500 | Known for fried chicken and its secret recipe.
+Taco Bell | USA | 4500 | Known for tacos, burritos and nachos.
+Subway | USA | 5000 | Known for sandwiches made while you watch.
+Domino's | USA | 6000 | Known for pizza delivered to your door.
+Pizza Hut | USA | 5000 | Known for its pan pizza.
+Starbucks | USA | 7500 | Known for coffee, Frappuccinos and names on cups.
+Dunkin' | USA | 4500 | Known for doughnuts and coffee.
+Amul | India | 5500 | Known for butter, milk and ice cream.
+Britannia | India | 4500 | Known for Good Day, Marie Gold and Bourbon biscuits.
+Parle | India | 4500 | Known for Parle-G, Monaco and Melody.
+Haldiram's | India | 4500 | Known for bhujia, namkeen and sweets.
+Mother Dairy | India | 3000 | Known for milk, curd and ice cream.
+Cafe Coffee Day | India | 2500 | Known for its coffee shops across India.
+Zomato | India | 5500 | Known for food delivery and restaurant reviews.
+Swiggy | India | 5000 | Known for food delivery and Instamart.
+DoorDash | USA | 5000 | Known for food delivery in North America.
+Deliveroo | United Kingdom | 3500 | Known for food brought by riders in teal jackets.
+Foodpanda | Germany | 3000 | Known for food delivery across Asia.
+HelloFresh | Germany | 3000 | Known for boxes with recipes and ingredients.
+
+[fashion] Fashion | Clothes, shoes, watches and bags.
+Nike | USA | 9000 | Known for the Air Max, the Air Force 1 and its swoosh.
+Adidas | Germany | 8000 | Known for the Superstar, the Samba and three stripes.
+Puma | Germany | 5500 | Known for the Suede and its leaping cat.
+Reebok | USA | 4000 | Known for the Classic Leather and the Pump.
+New Balance | USA | 5000 | Known for the 574 and the 990 shoes.
+Under Armour | USA | 4000 | Known for sportswear that keeps you dry.
+Jordan | USA | 6500 | Known for basketball shoes named after Michael Jordan.
+Converse | USA | 4500 | Known for the Chuck Taylor All Star.
+Vans | USA | 4000 | Known for the Old Skool and checkerboard slip-ons.
+Crocs | USA | 3500 | Known for its foam clogs.
+Asics | Japan | 4000 | Known for its running shoes.
+Fila | South Korea | 3000 | Known for tennis clothes and chunky trainers.
+Bata | Switzerland | 3000 | Known for school shoes and shops around the world.
+Levi's | USA | 5500 | Known for the 501 and jeans with rivets.
+Zara | Spain | 6500 | Known for new clothes in its shops every week.
+H&M | Sweden | 6000 | Known for affordable fashion and designer ranges.
+Uniqlo | Japan | 6000 | Known for Heattech and light down jackets.
+Gap | USA | 4000 | Known for its hoodies and khakis.
+The North Face | USA | 5000 | Known for the Nuptse jacket.
+Patagonia | USA | 4500 | Known for fleeces and care for nature.
+Helly Hansen | Norway | 3000 | Known for clothes for sailing and skiing.
+Gucci | Italy | 8000 | Known for leather bags and loafers.
+Prada | Italy | 7500 | Known for nylon bags and simple luxury.
+Louis Vuitton | France | 9000 | Known for its trunks and monogram bags.
+Hermès | France | 9000 | Known for silk scarves and the Birkin bag.
+Dior | France | 8000 | Known for the New Look and its perfumes.
+Burberry | United Kingdom | 6000 | Known for the trench coat and its check pattern.
+Ralph Lauren | USA | 5500 | Known for the polo shirt.
+Rolex | Switzerland | 9000 | Known for the Submariner and the Daytona.
+Casio | Japan | 4000 | Known for G-Shock watches and calculators.
+Titan | India | 5500 | Known for its watches, Fastrack and Tanishq.
+Pandora | Denmark | 4500 | Known for its charm bracelets.
+Fabindia | India | 3000 | Known for handmade cotton clothes.
+Zalando | Germany | 4000 | Known for selling clothes and shoes online.
+Myntra | India | 4500 | Known for selling fashion online.
+
+[apps-and-software] Apps and software | Companies behind the apps and websites people use.
+Google | USA | 9500 | Known for Search, Maps and Android.
+Microsoft | USA | 9500 | Known for Windows, Office and Xbox.
+Meta | USA | 9000 | Owns Facebook, Instagram and WhatsApp.
+OpenAI | USA | 8500 | Known for ChatGPT.
+Anthropic | USA | 8000 | Known for Claude.
+Spotify | Sweden | 7000 | Known for music, playlists and podcasts.
+TikTok | China | 8000 | Known for short videos.
+Snapchat | USA | 5500 | Known for messages that disappear.
+Reddit | USA | 5500 | Known for communities about every subject.
+Pinterest | USA | 5000 | Known for boards full of ideas.
+LinkedIn | USA | 6500 | Known for jobs and work contacts.
+X | USA | 6000 | Known for short posts, and once called Twitter.
+Discord | USA | 5000 | Known for chat servers and voice channels.
+Telegram | United Arab Emirates | 5000 | Known for fast messages and big groups.
+Zoom | USA | 5500 | Known for video meetings.
+Adobe | USA | 7500 | Known for Photoshop, Illustrator and the PDF.
+Oracle | USA | 7500 | Known for databases and Java.
+IBM | USA | 7000 | Known for mainframes and the first PC.
+SAP | Germany | 7000 | Known for software that runs large companies.
+Salesforce | USA | 7000 | Known for software that keeps track of customers.
+Palantir | USA | 6500 | Known for software that searches huge amounts of data.
+Snowflake | USA | 5000 | Known for storing and searching data in the cloud.
+Cloudflare | USA | 5000 | Known for making websites faster and safer.
+GitHub | USA | 6000 | Known for storing and sharing code.
+Atlassian | Australia | 5000 | Known for Jira and Trello.
+Notion | USA | 4000 | Known for notes, documents and databases in one place.
+Figma | USA | 5000 | Known for designing apps together in the browser.
+Canva | Australia | 5500 | Known for easy posters and presentations.
+Dropbox | USA | 4000 | Known for keeping files the same on every device.
+Zoho | India | 5000 | Known for office apps for small companies.
+Infosys | India | 6500 | Known for building software for other companies.
+TCS | India | 7000 | Known for technology services around the world.
+Wipro | India | 5000 | Known for technology services, and once for cooking oil.
+HCL | India | 5000 | Known for technology services and engineering.
+Uber | USA | 7500 | Known for rides you order on your phone.
+Lyft | USA | 3500 | Known for rides in North America.
+Ola | India | 4000 | Known for cabs and auto rickshaws by app.
+Grab | Singapore | 4500 | Known for rides, food and payments in Southeast Asia.
+Duolingo | USA | 4500 | Known for language lessons and a green owl.
+Baidu | China | 5500 | Known for China's best-known search engine.
+WeChat | China | 7000 | Known for messages, payments and small apps in one.
+
+[airlines-and-travel] Airlines and travel | Ways to get there and places to stay.
+Emirates | United Arab Emirates | 8500 | Flies from Dubai, with many Airbus A380s.
+Qatar Airways | Qatar | 8000 | Flies from Doha.
+Etihad Airways | United Arab Emirates | 6500 | Flies from Abu Dhabi.
+Singapore Airlines | Singapore | 8000 | Flies from Changi Airport.
+Air India | India | 6000 | Known for the Maharajah, its mascot.
+IndiGo | India | 7000 | India's largest airline, with deep blue planes.
+Akasa Air | India | 3500 | Started flying in 2022, with Boeing 737s.
+SpiceJet | India | 2500 | Known for low fares and red planes.
+Lufthansa | Germany | 7000 | Flies from Frankfurt and Munich.
+British Airways | United Kingdom | 6500 | Flies from London Heathrow.
+Virgin Atlantic | United Kingdom | 5000 | Known for red planes and long flights.
+Air France | France | 6000 | Flies from Paris Charles de Gaulle.
+KLM | Netherlands | 5500 | Flies from Amsterdam, and dates from 1919.
+Turkish Airlines | Turkey | 6500 | Flies from Istanbul to a very long list of countries.
+Ryanair | Ireland | 6000 | Known for low fares across Europe.
+easyJet | United Kingdom | 4500 | Known for low fares and orange planes.
+Wizz Air | Hungary | 3500 | Known for low fares and pink planes.
+Delta Air Lines | USA | 7500 | Flies from Atlanta and other American cities.
+United Airlines | USA | 7000 | Flies from Chicago, Denver and Houston.
+American Airlines | USA | 6500 | Flies from Dallas and other American cities.
+Southwest Airlines | USA | 5500 | Known for flying only the Boeing 737.
+JetBlue | USA | 3500 | Flies from New York and Boston.
+Air Canada | Canada | 5000 | Flies from Toronto, Montreal and Vancouver.
+Qantas | Australia | 6500 | Known for the kangaroo on its tail.
+Japan Airlines | Japan | 6000 | Known for the red crane on its tail.
+ANA | Japan | 6000 | Flies from Tokyo, with blue planes.
+Cathay Pacific | Hong Kong | 5500 | Flies from Hong Kong.
+AirAsia | Malaysia | 4500 | Known for low fares in Asia.
+Ethiopian Airlines | Ethiopia | 4500 | Flies from Addis Ababa.
+Airbnb | USA | 7500 | Known for stays in other people's homes.
+Booking.com | Netherlands | 7500 | Known for booking hotels online.
+Expedia | USA | 5000 | Known for booking flights and hotels together.
+Tripadvisor | USA | 4000 | Known for reviews of places to visit.
+Trip.com | China | 5500 | Known for booking flights, trains and hotels.
+Oyo | India | 3500 | Known for budget hotels.
+MakeMyTrip | India | 4500 | Known for booking trips in India.
+Marriott | USA | 7000 | Known for hotels such as Sheraton and the Ritz-Carlton.
+Hilton | USA | 6500 | Known for hotels in most countries.
+
+[finance] Finance | Banks, cards, payments and places to trade.
+Visa | USA | 9000 | Known for its payment cards.
+Mastercard | USA | 8500 | Known for two overlapping circles on payment cards.
+American Express | USA | 7500 | Known for charge cards and travel services.
+PayPal | USA | 7000 | Known for paying online.
+Stripe | USA | 6500 | Known for taking payments on websites.
+Square | USA | 4500 | Known for the small card reader for shops.
+Wise | United Kingdom | 4000 | Known for sending money to other countries.
+Revolut | United Kingdom | 6000 | Known for banking in an app.
+Klarna | Sweden | 4000 | Known for buying now and paying later.
+Western Union | USA | 3500 | Known for sending money, and once telegrams.
+JPMorgan Chase | USA | 9000 | The largest bank in the USA.
+Bank of America | USA | 7500 | One of the largest banks in the USA.
+Wells Fargo | USA | 6000 | Known for its stagecoach.
+Goldman Sachs | USA | 8000 | Known for investment banking on Wall Street.
+Morgan Stanley | USA | 7000 | Known for investment banking and managing wealth.
+Citi | USA | 6000 | Known for banking in many countries.
+HSBC | United Kingdom | 6500 | Founded in Hong Kong and Shanghai.
+Barclays | United Kingdom | 5000 | Known for the first cash machine.
+Deutsche Bank | Germany | 5000 | Known as Germany's largest bank.
+UBS | Switzerland | 6000 | Known for managing wealth.
+Monzo | United Kingdom | 3500 | Known for its coral bank card.
+Nubank | Brazil | 5500 | Known for its purple card and no branches.
+Berkshire Hathaway | USA | 9500 | Known for its long-time leader Warren Buffett.
+BlackRock | USA | 8500 | The world's largest manager of investments.
+Robinhood | USA | 4500 | Known for trading shares in an app.
+Nasdaq | USA | 7000 | The stock exchange known for technology companies.
+State Bank of India | India | 7000 | India's largest bank.
+HDFC Bank | India | 7500 | India's largest private bank.
+ICICI Bank | India | 7000 | One of India's largest private banks.
+Axis Bank | India | 5500 | One of India's largest private banks.
+Kotak Mahindra Bank | India | 5500 | One of India's largest private banks.
+LIC | India | 6500 | India's largest life insurer.
+Bajaj Finserv | India | 5000 | Known for loans and insurance.
+Zerodha | India | 5000 | Known for low-cost share trading.
+Groww | India | 4000 | Known for investing in an app.
+Paytm | India | 4500 | Known for its QR codes in shops.
+PhonePe | India | 5500 | Known for UPI payments.
+Razorpay | India | 4000 | Known for taking payments on Indian websites.
+CRED | India | 3000 | Known for rewards for paying card bills.
+BSE | India | 5000 | Asia's oldest stock exchange, in Mumbai.
+National Stock Exchange | India | 6000 | Home of the Nifty 50.
+
+[shops] Shops | Places to buy almost anything.
+Amazon | USA | 9500 | Known for its online shop, Alexa and the Kindle.
+Walmart | USA | 9000 | Known for its huge stores and low prices.
+Costco | USA | 7500 | Known for warehouses and cheap hot dogs.
+Target | USA | 6000 | Known for its red bullseye.
+eBay | USA | 5500 | Known for its online auctions.
+Etsy | USA | 4000 | Known for handmade and vintage things.
+Shopify | Canada | 6500 | Known for helping people open online shops.
+Ikea | Sweden | 7500 | Known for flat-pack furniture and meatballs.
+Alibaba | China | 8000 | Known for wholesale trade online.
+AliExpress | China | 4500 | Known for cheap goods sent around the world.
+Taobao | China | 6000 | Known for shopping in China.
+Rakuten | Japan | 4500 | Known for its Japanese online mall.
+Shopee | Singapore | 4500 | Known for shopping in Southeast Asia.
+Flipkart | India | 6500 | Known for the Big Billion Days sale.
+Meesho | India | 3500 | Known for low prices and small sellers.
+Nykaa | India | 4000 | Known for make-up and beauty products.
+BigBasket | India | 3500 | Known for groceries delivered to your home.
+Blinkit | India | 4500 | Known for groceries in minutes.
+DMart | India | 5500 | Known for low prices and long queues.
+Reliance Retail | India | 6500 | Runs Reliance Fresh, Trends and Digital.
+Tesco | United Kingdom | 5500 | Known for supermarkets and the Clubcard.
+Sainsbury's | United Kingdom | 4000 | Known for supermarkets in the United Kingdom.
+Lidl | Germany | 5000 | Known for low prices and a surprising middle aisle.
+Aldi | Germany | 5000 | Known for low prices and quick checkouts.
+Carrefour | France | 5000 | Known for its giant hypermarkets.
+Best Buy | USA | 4000 | Known for selling electronics.
+Home Depot | USA | 6500 | Known for tools and building supplies.
+Macy's | USA | 3000 | Known for its Thanksgiving parade.
+Sephora | France | 4500 | Known for make-up you can try in the shop.
+MediaMarkt | Germany | 3500 | Known for selling electronics across Europe.
+
+[games-and-media] Games and media | Films, music, games and toys.
+Disney | USA | 9000 | Known for Mickey Mouse, theme parks and films.
+Netflix | USA | 8500 | Known for series and films you can stream.
+YouTube | USA | 9000 | Known for videos about everything.
+Warner Bros. | USA | 7000 | Known for Bugs Bunny, Batman and Harry Potter films.
+Paramount | USA | 5000 | Known for films and the mountain in its logo.
+HBO | USA | 5500 | Known for Game of Thrones and The Sopranos.
+Crunchyroll | USA | 3500 | Known for streaming anime.
+Twitch | USA | 4500 | Known for watching other people play live.
+SoundCloud | Germany | 3000 | Known for music by new artists.
+Nintendo | Japan | 8500 | Known for Mario, Zelda and the Switch.
+Sega | Japan | 4500 | Known for Sonic the Hedgehog.
+Bandai Namco | Japan | 5000 | Known for Pac-Man, Tekken and Gundam models.
+Capcom | Japan | 4500 | Known for Street Fighter and Resident Evil.
+Konami | Japan | 4000 | Known for Metal Gear and Silent Hill.
+Square Enix | Japan | 4500 | Known for Final Fantasy and Dragon Quest.
+Electronic Arts | USA | 6000 | Known for The Sims, Battlefield and football games.
+Activision | USA | 6000 | Known for Call of Duty.
+Rockstar Games | USA | 7500 | Known for Grand Theft Auto and Red Dead Redemption.
+Ubisoft | France | 4500 | Known for Assassin's Creed and Just Dance.
+Epic Games | USA | 6500 | Known for Fortnite and Unreal Engine.
+Riot Games | USA | 6000 | Known for League of Legends and Valorant.
+Roblox | USA | 6000 | Known for games that players make themselves.
+Valve | USA | 7000 | Known for Steam, Half-Life and Portal.
+Unity | USA | 3500 | Known for the software behind many games.
+Supercell | Finland | 5000 | Known for Clash of Clans and Brawl Stars.
+CD Projekt | Poland | 4500 | Known for The Witcher and Cyberpunk 2077.
+Lego | Denmark | 8000 | Known for bricks that fit together.
+Mattel | USA | 5000 | Known for Barbie, Hot Wheels and Uno.
+Hasbro | USA | 4500 | Known for Monopoly, Nerf and Transformers.
+BookMyShow | India | 3000 | Known for cinema and event tickets.
+PVR Inox | India | 3500 | Known for cinemas across India.
+Zee | India | 3000 | Known for television channels in many languages.
+
+[industry-and-energy] Industry and energy | Big companies in energy, medicine, transport and phone networks.
+Reliance Industries | India | 9000 | Known for oil, Jio and Reliance Retail.
+Tata | India | 9000 | A group that makes steel, cars, tea and salt.
+Adani | India | 7000 | Known for ports, airports and power plants.
+Larsen & Toubro | India | 6500 | Known for building bridges, metros and power plants.
+Aditya Birla | India | 5500 | Known for cement, aluminium and clothes shops.
+Asian Paints | India | 4500 | Known for its paints.
+Sun Pharma | India | 5000 | India's largest medicine maker.
+Indian Oil | India | 5000 | Known for its orange petrol stations.
+ONGC | India | 5000 | Known for finding oil and gas.
+NTPC | India | 4500 | India's largest producer of electricity.
+Airtel | India | 7000 | Known for phone networks in India and Africa.
+Jio | India | 7500 | Known for cheap mobile data in India.
+Vodafone | United Kingdom | 5000 | Known for phone networks in Europe and Africa.
+AT&T | USA | 6000 | Known for phone and internet service in the USA.
+Verizon | USA | 6000 | Known for phone and internet service in the USA.
+T-Mobile | Germany | 6500 | Known for its bright pink colour.
+Shell | United Kingdom | 7500 | Known for petrol stations with a yellow shell.
+BP | United Kingdom | 6500 | Known for green and yellow petrol stations.
+ExxonMobil | USA | 8000 | Known for Esso and Mobil petrol stations.
+Chevron | USA | 7000 | Known for oil, gas and Texaco.
+TotalEnergies | France | 6500 | Known for oil, gas and solar power.
+Saudi Aramco | Saudi Arabia | 9500 | The world's largest oil producer.
+Boeing | USA | 7000 | Known for the 737, the 747 and the 787.
+Airbus | Netherlands | 7500 | Known for the A320 and the giant A380.
+SpaceX | USA | 9500 | Known for rockets that land again.
+Siemens | Germany | 7000 | Known for trains, factories and medical scanners.
+Caterpillar | USA | 6500 | Known for yellow diggers and bulldozers.
+John Deere | USA | 6500 | Known for green and yellow tractors.
+3M | USA | 5000 | Known for Post-it notes and Scotch tape.
+Unilever | United Kingdom | 7000 | Known for Dove, Vaseline and Surf.
+Procter & Gamble | USA | 8000 | Known for Gillette, Pampers and Tide.
+Colgate-Palmolive | USA | 5000 | Known for toothpaste and soap.
+L'Oréal | France | 7000 | Known for make-up, shampoo and perfume.
+Johnson & Johnson | USA | 8000 | Known for medicines and medical devices.
+Pfizer | USA | 7000 | Known for medicines and vaccines.
+Bayer | Germany | 5000 | Known for aspirin.
+DHL | Germany | 6000 | Known for yellow and red delivery vans.
+FedEx | USA | 6000 | Known for overnight parcels.
+UPS | USA | 6000 | Known for brown delivery vans.
+Maersk | Denmark | 5500 | Known for container ships.

@@ -128,10 +128,7 @@ function ItemEditor({ item }: { item?: StaffItem }) {
           onSubmit={async (values) => {
             await post(`/admin/items${item ? `/${item.id}` : ''}`, values);
             await queryClient.invalidateQueries({ queryKey: ['admin'] });
-            // The public catalogue shows the change at once.
-            for (const key of ['catalogue', 'categories', 'item']) {
-              await queryClient.invalidateQueries({ queryKey: [key] });
-            }
+            await queryClient.invalidateQueries({ queryKey: ['categories'] });
             await navigate(`/admin/items?search=${encodeURIComponent(values.name)}`);
           }}
         >

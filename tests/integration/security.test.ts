@@ -62,10 +62,11 @@ describe('every address', () => {
 
   it('refuses text the database cannot store, without failing', async () => {
     const { client } = await t.signUp();
-    const search = await client.send('GET', '/api/catalogue?search=%00');
-    expect(search.status).toBe(400);
-    const item = await client.send('GET', '/api/catalogue/items/a%00b');
-    expect(item.status).toBe(400);
+    const room = await client.send('GET', '/api/rooms/a%00b');
+    expect(room.status).toBe(400);
+    const code = await client.send('POST', '/api/rooms/preview', { code: 'ABCD\u0000EFG' });
+    expect(code.status).toBeGreaterThanOrEqual(400);
+    expect(code.status).toBeLessThan(500);
   });
 });
 

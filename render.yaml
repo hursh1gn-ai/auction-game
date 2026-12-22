@@ -7,7 +7,7 @@ services:
     # Must be next to the database, because every bid asks it several questions. Cannot be changed later.
     region: singapore
     # Free plans have no separate migration step. A failed migration stops the new version here.
-    buildCommand: npx --yes pnpm@10.28.0 install --frozen-lockfile --prod=false && npx --yes pnpm@10.28.0 run build && node database/src/migrate.ts && node database/src/seed.ts --if-empty
+    buildCommand: npx --yes pnpm@10.28.0 install --frozen-lockfile --prod=false && npx --yes pnpm@10.28.0 run build && node database/src/migrate.ts && node database/src/seed.ts --add-missing
     startCommand: node apps/server/src/index.ts
     healthCheckPath: /api/health
     envVars:
@@ -17,6 +17,6 @@ services:
         generateValue: true
       - key: HOST
         value: 0.0.0.0
-      # Render does not document this number. Check it after the first deployment.
+      # Render does not document this number. Checked on the running game on 22 December 2026.
       - key: TRUSTED_PROXY_HOPS
         value: '3'

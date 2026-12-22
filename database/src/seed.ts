@@ -1,26 +1,18 @@
 import { createDatabase } from './client.ts';
 import { requireDatabaseUrl } from './env.ts';
-import { catalogueItems } from './schema.ts';
 import { seedCatalogue } from './seeding.ts';
 
-/** Cannot overwrite anything, so it is also safe where staff have edited the catalogue. */
-const onlyIfEmpty = process.argv.includes('--if-empty');
-if (process.env['NODE_ENV'] === 'production' && !onlyIfEmpty) {
-  console.error('Refusing to reset the catalogue when NODE_ENV is production.');
+/** Changes nothing that is already there, so it is also safe where staff have edited the items. */
+const keepExisting = process.argv.includes('--add-missing');
+if (process.env['NODE_ENV'] === 'production' && !keepExisting) {
+  console.error('Refusing to reset the catalogue when NODE_ENV is production. Use --add-missing.');
   process.exit(1);
 }
 
 const database = createDatabase(requireDatabaseUrl());
 try {
-  const [existing] = onlyIfEmpty
-    ? await database.db.select({ id: catalogueItems.id }).from(catalogueItems).limit(1)
-    : [];
-  if (existing) {
-    console.log('The catalogue already has items, so nothing was added.');
-  } else {
-    const { items } = await seedCatalogue(database);
-    console.log(`The catalogue is ready with ${items} items.`);
-  }
+  const { items } = await seedCatalogue(database, { keepExisting });
+  console.log(`${items} companies were ${keepExisting ? 'added' : 'added or reset'}.`);
 } finally {
   await database.close();
 }

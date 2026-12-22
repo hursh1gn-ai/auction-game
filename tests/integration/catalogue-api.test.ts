@@ -1,7 +1,8 @@
 import { schema, seedCatalogue } from '@auction/database';
-import { cataloguePageSchema, categoriesSchema } from '@auction/shared';
+import { categoriesSchema } from '@auction/shared';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { starterCompanies } from '../../database/seeds/companies.ts';
 import { createTestApp, type TestApp } from './test-app.ts';
 
 let t: TestApp;
@@ -13,60 +14,33 @@ beforeAll(async () => {
 });
 afterAll(() => t?.close());
 
-const browse = async (query = '') => {
-  const { status, body } = await client.send('GET', `/api/catalogue?${query}`);
+const carCount = async () => {
+  const { status, body } = await client.send('GET', '/api/catalogue/categories');
   expect(status).toBe(200);
-  return cataloguePageSchema.parse(body);
+  return categoriesSchema.parse(body).categories.find((c) => c.slug === 'cars')?.itemCount;
 };
 
 it('needs a signed-in user', async () => {
-  const visitor = t.createClient();
-  for (const path of ['', '/categories', '/items/ferrari-f40']) {
-    expect((await visitor.send('GET', `/api/catalogue${path}`)).status).toBe(401);
-  }
+  const { status } = await t.createClient().send('GET', '/api/catalogue/categories');
+  expect(status).toBe(401);
 });
 
-it('shows every item exactly once across pages', async () => {
-  const first = await browse('pageSize=10');
-  expect(first).toMatchObject({ total: 24, pageCount: 3 });
-  const rest = await Promise.all([browse('pageSize=10&page=2'), browse('pageSize=10&page=3')]);
-  const slugs = [first, ...rest].flatMap((p) => p.items.map((i) => i.slug));
-  expect(new Set(slugs).size).toBe(24);
-  expect((await browse('page=99')).items).toEqual([]);
-});
-
-it('filters by text, category and tag, and sorts by price', async () => {
-  expect((await browse('search=FERRARI')).items.map((i) => i.slug)).toEqual(['ferrari-f40']);
-  expect((await browse('category=cars')).total).toBe(6);
-  expect((await browse('tag=gaming&category=electronics')).total).toBe(2);
-  const prices = (await browse('sort=price-high&pageSize=48')).items.map((i) => i.startingPrice);
-  expect(prices).toEqual([...prices].sort((a, b) => b - a));
-});
-
-it.each(['%', '_', "'; drop table users; --"])('treats %s in a search as plain text', async (s) => {
-  expect((await browse(`search=${encodeURIComponent(s)}`)).total).toBe(0);
-});
-
-it('hides drafts and archived items everywhere', async () => {
+it('counts only published items', async () => {
+  const cars = starterCompanies.filter((c) => c.category === 'cars').length;
+  expect(await carCount()).toBe(cars);
   const { catalogueItems } = schema;
-  const hide = (status: 'DRAFT' | 'ARCHIVED' | 'PUBLISHED') =>
-    t.database.db
+  for (const status of ['DRAFT', 'ARCHIVED'] as const) {
+    await t.database.db
       .update(catalogueItems)
       .set({ status })
-      .where(eq(catalogueItems.slug, 'toyota-corolla'));
-  for (const status of ['DRAFT', 'ARCHIVED'] as const) {
-    await hide(status);
-    expect((await browse()).total).toBe(23);
-    expect((await client.send('GET', '/api/catalogue/items/toyota-corolla')).status).toBe(404);
-    const { body } = await client.send('GET', '/api/catalogue/categories');
-    const cars = categoriesSchema.parse(body).categories.find((c) => c.slug === 'cars');
-    expect(cars?.itemCount).toBe(5);
+      .where(eq(catalogueItems.slug, 'toyota'));
+    expect(await carCount()).toBe(cars - 1);
   }
-  await hide('PUBLISHED');
 });
 
-it('rejects a bad page or sort', async () => {
-  for (const query of ['page=0', 'page=x', 'sort=secret', 'pageSize=5000']) {
-    expect((await client.send('GET', `/api/catalogue?${query}`)).status).toBe(400);
+it('gives players no way to list the items', async () => {
+  for (const path of ['', '/items/toyota']) {
+    expect((await client.send('GET', `/api/catalogue${path}`)).status).toBe(404);
   }
+  expect((await client.send('GET', '/api/admin/items')).status).toBe(403);
 });

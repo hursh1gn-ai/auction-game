@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { primaryButton, secondaryButton, textLink } from '../components/ui.tsx';
 
-const showcase = ['ferrari-f40', 'sony-playstation', 'coca-cola', 'rolex-submariner'];
+const showcase = ['toyota', 'nvidia', 'coca-cola', 'nike'];
 
 export function LandingPage() {
   return (
@@ -32,7 +32,7 @@ export function LandingPage() {
         {showcase.map((name) => (
           <img
             key={name}
-            src={`/items/products/${name}.svg`}
+            src={`/items/companies/${name}.svg`}
             alt=""
             width="320"
             height="280"

@@ -49,8 +49,8 @@ export function RulesPage() {
       </ol>
       <p className="text-muted">Hosts can change these numbers for their own room.</p>
       <p className="text-muted">
-        Product and company names belong to their owners, who have no connection with this game. No
-        real products are sold, and prices are made up.
+        Company names and logos belong to their owners, who have no connection with this game and do
+        not endorse it. All prices are made up.
       </p>
     </div>
   );

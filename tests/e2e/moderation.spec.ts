@@ -122,8 +122,6 @@ test('an admin adds an item, publishes a notice and reads the log', async ({ bro
   await expectGoodPage(page);
   await page.getByRole('button', { name: 'Add item' }).click();
   await expect(page.getByRole('link', { name: new RegExp(name) })).toContainText('draft');
-  await page.goto(`/catalogue?search=${name}`);
-  await expect(page.getByText('Nothing to show here.')).toBeVisible();
 
   // There is one announcement for everyone, so the phone run would replace this one.
   if (test.info().project.name === 'desktop') {

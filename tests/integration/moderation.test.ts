@@ -399,7 +399,6 @@ describe('staff actions', () => {
     };
     const post = (path: string, body: object) => admin.send('POST', `/api/admin/${path}`, body);
     expect((await post(`items/${row?.id}`, input)).status).toBe(200);
-    expect((await admin.send('GET', `/api/catalogue/items/${slug}`)).status).toBe(404);
     const now = await service.view(room.id, room.host.id);
     expect(now.match?.item.snapshot.name).toBe(row?.name);
 

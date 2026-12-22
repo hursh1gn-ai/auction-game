@@ -45,10 +45,10 @@ test('a visitor returns to the page they asked for, but never to another site', 
 }) => {
   const { email } = await signUp(page);
   await page.context().clearCookies();
-  await page.goto('/catalogue?tag=night');
+  await page.goto('/join?code=ABCD');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await signIn(page, email, password);
-  await expect(page).toHaveURL('/catalogue?tag=night');
+  await expect(page).toHaveURL('/join?code=ABCD');
 
   for (const next of ['//evil.example', '/\\evil.example', 'https://evil.example']) {
     await page.goto(`/signin?next=${encodeURIComponent(next)}`);

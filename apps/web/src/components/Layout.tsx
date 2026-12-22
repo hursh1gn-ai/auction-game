@@ -3,12 +3,11 @@ import { useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { Announcement } from './Announcement.tsx';
 import { Avatar } from './Avatar.tsx';
-import { GavelIcon, GridIcon, HomeIcon, PersonIcon, SlidersIcon } from './icons.tsx';
+import { GavelIcon, HomeIcon, PersonIcon, SlidersIcon } from './icons.tsx';
 import { textLink } from './ui.tsx';
 
 const links = [
   { to: '/dashboard', label: 'Home', Icon: HomeIcon },
-  { to: '/catalogue', label: 'Catalogue', Icon: GridIcon },
   { to: '/profile', label: 'Profile', Icon: PersonIcon },
   { to: '/settings', label: 'Settings', Icon: SlidersIcon },
 ];
