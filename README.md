@@ -3,9 +3,9 @@
 A real-time multiplayer auction game played with fictional credits. The server is the auctioneer: it decides
 every bid, timer, budget and result, and the browser only shows state and sends commands.
 
-**Current milestone: M6, history and rematches.** People can gather in a room, play a whole auction together, look back at
-past matches and their own credit history, and play again with the same settings. Spectators, chat and admin tools do not
-exist yet. See [the checklist](docs/requirements-checklist.md).
+**Current milestone: M7, moderation.** People can gather in a room, chat, play a whole auction, watch others play, look back
+at past matches and play again. Staff can handle reports, mute or suspend players, inspect rooms and manage the catalogue.
+See [the checklist](docs/requirements-checklist.md).
 
 ## Run it
 
@@ -37,6 +37,11 @@ To use your own PostgreSQL 16 instead of Docker, skip `pnpm db:up` and set `DATA
 One browser holds one account. Open a second browser, or a private window, and create a second account there. Create a
 room in the first, copy the invite link, and open it in the second. Mark the second player ready, then start the auction in
 the first.
+
+### Make yourself an admin
+
+Create an account in the game, then run `pnpm staff:set-role <username> admin`. Staff tools appear on your profile page.
+Roles are `player`, `moderator` and `admin`. This command is also the way back in if no admin can sign in.
 
 ## Commands
 
@@ -82,7 +87,9 @@ The integration tests need a database user that may create databases. The Docker
 - No email service is connected. In production, password reset answers that it is not available.
 - Run one server process only. Presence, match timers and rate limits are kept in its memory.
 - Email addresses are not verified, so an account can be created with someone else's address.
+- Item pictures cannot be uploaded, and items cannot be imported from a file.
+- Staff sign in with a password only. There is no second factor.
 - The CI workflow has not run yet, because the code is not on GitHub.
 - `pnpm db:up` has not been tested. Development so far used PostgreSQL 16 without Docker.
 
-Next: M7, admin tools and moderation.
+Next: M8, hardening: load tests, a security review and practised backups.

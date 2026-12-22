@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation, useSearchParams } from 'react-router';
 import { meQuery } from './api.ts';
 import { Layout } from './components/Layout.tsx';
@@ -21,6 +21,9 @@ import { RoomPage } from './pages/Room.tsx';
 import { RulesPage } from './pages/Rules.tsx';
 import { SettingsPage } from './pages/Settings.tsx';
 import { SignInPage, SignUpPage } from './pages/SignIn.tsx';
+
+/** Loaded when staff open it, so players never download it. */
+const AdminPages = lazy(() => import('./pages/admin/AdminPages.tsx'));
 
 /** Only addresses inside this app are allowed, so a crafted link cannot send a player elsewhere. */
 const safeNext = (next: string | null) => (next && /^\/[^/\\]/.test(next) ? next : '/dashboard');
@@ -69,6 +72,14 @@ export function App() {
           <Route path="rooms" element={<PublicRoomsPage />} />
           <Route path="rooms/new" element={<CreateRoomPage />} />
           <Route path="rooms/:roomId" element={<RoomPage />} />
+          <Route
+            path="admin/*"
+            element={
+              <Suspense fallback={<Loading label="Loading the staff tools" />}>
+                <AdminPages />
+              </Suspense>
+            }
+          />
           <Route path="matches" element={<MatchesPage />} />
           <Route path="matches/:matchId" element={<MatchPage />} />
           <Route path="credits" element={<CreditsPage />} />

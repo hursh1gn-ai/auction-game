@@ -5,7 +5,7 @@ import { roomPreviewSchema } from './rooms.ts';
 const page = z.coerce.number().int().min(1).max(10_000).default(1);
 export const pageQuerySchema = z.object({ page });
 export const ledgerQuerySchema = z.object({ page, matchId: z.uuid().optional() });
-const pageOf = <T extends z.ZodType>(row: T) =>
+export const pageOf = <T extends z.ZodType>(row: T) =>
   z.object({ rows: z.array(row), page: z.int(), pageCount: z.int(), total: z.int() });
 
 /** Finished matches the signed-in player took part in, newest first. */

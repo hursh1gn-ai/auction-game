@@ -1,6 +1,11 @@
 import {
   type BidReply,
   bidReplySchema,
+  type ChatMessage,
+  chatHistorySchema,
+  chatMessageSchema,
+  chatReplySchema,
+  type ChatReply,
   type JoinChannelReply,
   type PlaceBid,
   roomEventSchema,
@@ -11,7 +16,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { meQuery } from './api.ts';
+import { api, meQuery } from './api.ts';
 
 export type Connection = 'connecting' | 'live' | 'reconnecting';
 
@@ -24,6 +29,8 @@ interface RoomState {
   departure: string | null;
   /** Milliseconds to add to this device's clock to get the server's. */
   clockOffset: number;
+  /** Oldest first. */
+  chat: ChatMessage[];
 }
 
 const start: RoomState = {
@@ -32,6 +39,7 @@ const start: RoomState = {
   refusal: null,
   departure: null,
   clockOffset: 0,
+  chat: [],
 };
 
 /** Unlike crypto.randomUUID, this also works on a plain http address in a home network. */
@@ -72,6 +80,20 @@ export function useRoom(roomId: string, userId: string) {
     );
   }, []);
 
+  /** Loads the saved messages, and keeps any that arrived in the meantime. */
+  const loadChat = useCallback(async () => {
+    try {
+      const { messages } = await api(`/rooms/${roomId}/chat`, chatHistorySchema);
+      const newest = messages.at(-1)?.sentAt ?? '';
+      setState((now) => ({
+        ...now,
+        chat: [...messages, ...now.chat.filter((m) => m.sentAt > newest)],
+      }));
+    } catch {
+      // Chat is extra. The room works without it, and the next connection tries again.
+    }
+  }, [roomId]);
+
   useEffect(() => {
     const socket = io({
       path: '/api/live-socket',
@@ -102,7 +124,10 @@ export function useRoom(roomId: string, userId: string) {
               socket.disconnect();
               return;
             }
-            receive(roomViewSchema.parse(reply.room));
+            const joined = roomViewSchema.parse(reply.room);
+            receive(joined);
+            const seated = joined.participants.some((p) => p.userId === userId);
+            if (seated && joined.config.allowChat) void loadChat();
             setState((now) => ({ ...now, connection: 'live' }));
           },
           // No answer. Start the connection again.
@@ -125,6 +150,17 @@ export function useRoom(roomId: string, userId: string) {
       // Refusals by the server, unlike network failures, are not retried automatically.
       if (!socket.active) setTimeout(() => socketRef.current === socket && socket.connect(), 3_000);
     });
+    socket.on('chat_message', (input: unknown) => {
+      const message = chatMessageSchema.parse(input);
+      setState((now) =>
+        now.chat.some((m) => m.id === message.id)
+          ? now
+          : { ...now, chat: [...now.chat, message].slice(-100) },
+      );
+    });
+    socket.on('chat_hidden', ({ id }: { id: string }) => {
+      setState((now) => ({ ...now, chat: now.chat.filter((m) => m.id !== id) }));
+    });
     for (const type of roomEventTypes) {
       socket.on(type, (message: unknown) => {
         const { payload, room } = roomEventSchema.parse(message);
@@ -142,7 +178,7 @@ export function useRoom(roomId: string, userId: string) {
       socketRef.current = null;
       socket.disconnect();
     };
-  }, [roomId, userId, receive, queryClient]);
+  }, [roomId, userId, receive, loadChat, queryClient]);
 
   const reconnect = useCallback(() => socketRef.current?.disconnect().connect(), []);
 
@@ -168,5 +204,29 @@ export function useRoom(roomId: string, userId: string) {
     },
     [roomId],
   );
-  return { ...state, receive, reconnect, placeBid };
+
+  const sendChat = useCallback(
+    async (text: string): Promise<ChatReply> => {
+      try {
+        const reply = await socketRef.current
+          ?.timeout(5_000)
+          .emitWithAck('send_chat', { roomId, text });
+        if (reply) return chatReplySchema.parse(reply);
+      } catch {
+        // Falls through to the message below.
+      }
+      return { ok: false, message: 'No answer from the server. Check if your message was sent.' };
+    },
+    [roomId],
+  );
+
+  /** After blocking someone, or changing your mind. */
+  const refreshChat = useCallback(
+    (withoutUserId: string) => {
+      setState((now) => ({ ...now, chat: now.chat.filter((m) => m.userId !== withoutUserId) }));
+      void loadChat();
+    },
+    [loadChat],
+  );
+  return { ...state, receive, reconnect, placeBid, sendChat, refreshChat };
 }

@@ -23,6 +23,8 @@ export function RoomRules({
         : 'No extra time',
     ],
     ['Players', min === max ? `${min}` : `${min} to ${max}`],
+    ['Chat', config.allowChat ? 'On' : 'Off'],
+    ['Spectators', config.allowSpectators ? 'Can watch once it starts' : 'Not allowed'],
   ];
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2">

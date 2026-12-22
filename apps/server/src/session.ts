@@ -17,8 +17,13 @@ export function forwardCookies(from: Headers, reply: FastifyReply) {
 
 /** Returns the signed-in user's ID, or throws when there is no valid session. */
 export type RequireUser = (request: FastifyRequest, reply: FastifyReply) => Promise<string>;
+/** The same, with the time they last typed their password. */
+export type RequireSession = (
+  request: FastifyRequest,
+  reply: FastifyReply,
+) => Promise<{ userId: string; signedInAt: Date }>;
 
-export function createRequireUser(auth: Auth): RequireUser {
+export function createRequireSession(auth: Auth): RequireSession {
   return async (request, reply) => {
     const { response, headers } = await auth.api.getSession({
       headers: toHeaders(request),
@@ -29,6 +34,6 @@ export function createRequireUser(auth: Auth): RequireUser {
     if (response.user.status !== 'ACTIVE') {
       throw new AppError(403, 'ACCOUNT_BLOCKED', 'This account cannot be used right now.');
     }
-    return response.user.id;
+    return { userId: response.user.id, signedInAt: new Date(response.session.createdAt) };
   };
 }

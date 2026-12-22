@@ -77,6 +77,22 @@ The owner approved the build plan, with this stack and these rules, on 22 Decemb
 | Every player can see all bids of a match                                   | They were public while it was played. Credit histories stay private           |
 | A summary is copied as text                                                | A public results page would show other players' names to anyone with the link |
 
+### Added in M7
+
+| Decision                                                                    | Reason                                                                         |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Spectators are allowed by default, and the host can turn them off           | Specification default                                                          |
+| Watching starts once the auction runs, with the room code for private rooms | The lobby is for the players                                                   |
+| Spectators cannot read or write in the chat                                 | The specification calls them read-only, and players may talk about their plans |
+| Players see how many people are watching                                    | Nobody should be watched without knowing                                       |
+| A blocked person is not told                                                | Avoids arguments                                                               |
+| Only people who were in the same room can report each other                 | Stops reports about strangers                                                  |
+| Threats and harassment come first in the queue                              | The specification asks for a severity but gives no scale                       |
+| Reading a room's chat needs a reason and is logged                          | It is a private conversation                                                   |
+| Staff do not see email addresses                                            | They do not need them                                                          |
+| Admins cannot demote each other in the app                                  | One stolen account could otherwise lock out the rest. The command line can     |
+| Credit corrections (MATCH_ADJUSTMENT) have no screen                        | Nothing needs them yet, and they are easy to misuse                            |
+
 ## Open
 
 Confirm before public launch: theme, teams or simple collections, scoring, public rooms, guest accounts, item source,

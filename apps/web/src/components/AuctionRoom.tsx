@@ -1,6 +1,7 @@
 import { type BidReply, type MatchPlayer, roomViewSchema, type RoomView } from '@auction/shared';
 import { useMutation } from '@tanstack/react-query';
-import { useNavigate } from 'react-router';
+import type { ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { api, post } from '../api.ts';
 import { useMe } from '../useMe.ts';
 import { Avatar } from './Avatar.tsx';
@@ -8,6 +9,8 @@ import { BidControls } from './BidControls.tsx';
 import { ConfirmButton } from './ConfirmButton.tsx';
 import { Countdown, secondsUntil, useServerTime } from './Countdown.tsx';
 import { ItemImage } from './ItemImage.tsx';
+import { type ChosenPerson, OptionsButton } from './PersonDialog.tsx';
+import { ShareCode } from './ShareCode.tsx';
 import { formatCredits, formatNumber, messageFor, Notice, secondaryButton } from './ui.tsx';
 
 function Player({
@@ -15,11 +18,14 @@ function Player({
   isMe,
   isHost,
   leading,
+  onOptions,
 }: {
   player: MatchPlayer;
   isMe: boolean;
   isHost: boolean;
   leading: boolean;
+  /** Left out for spectators, who cannot report from here. */
+  onOptions?: (() => void) | undefined;
 }) {
   const away = player.left ? 'Left' : player.connected ? null : 'Offline';
   const facts = [
@@ -43,6 +49,7 @@ function Player({
           {leading ? '✓ Leading' : 'available'}
         </p>
       </div>
+      {onOptions && !isMe && <OptionsButton name={player.displayName} onClick={onOptions} />}
     </li>
   );
 }
@@ -54,6 +61,8 @@ export function AuctionRoom({
   clockOffset,
   receive,
   placeBid,
+  onChoose,
+  chat,
 }: {
   room: RoomView;
   match: NonNullable<RoomView['match']>;
@@ -61,6 +70,8 @@ export function AuctionRoom({
   clockOffset: number;
   receive: (room: RoomView) => void;
   placeBid: (matchItemId: string, amount: number) => Promise<BidReply>;
+  onChoose: (person: ChosenPerson) => void;
+  chat: ReactNode;
 }) {
   const me = useMe();
   const navigate = useNavigate();
@@ -69,6 +80,8 @@ export function AuctionRoom({
   const { snapshot, bids } = item;
   const highest = bids[0];
   const mine = players.find((p) => p.userId === me.id);
+  /** Spectators see everything here except the controls and the chat. */
+  const seated = room.participants.some((p) => p.userId === me.id);
   const isHost = room.hostUserId === me.id;
   const open = item.status === 'IN_AUCTION';
   const paused = room.status === 'PAUSED';
@@ -90,7 +103,9 @@ export function AuctionRoom({
     bid.userId === me.id ? 'You' : bid.displayName;
 
   return (
-    <div className="grid items-start gap-5 max-md:pb-44 lg:grid-cols-[3fr_2fr]">
+    <div
+      className={`grid items-start gap-5 lg:grid-cols-[3fr_2fr] ${seated ? 'max-md:pb-44' : ''}`}
+    >
       <div className="space-y-5">
         <section className="panel overflow-hidden" aria-label="Item">
           <div className="grid grid-cols-[2fr_3fr] sm:grid-cols-2">
@@ -140,32 +155,41 @@ export function AuctionRoom({
         </section>
 
         {/* On phones the controls stay within thumb reach, above the navigation. */}
-        <section
-          aria-label="Place a bid"
-          className="panel p-4 max-md:fixed max-md:inset-x-0 max-md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] max-md:z-10 max-md:mb-0 max-md:rounded-none max-md:border-x-0 max-md:py-3 sm:p-5"
-        >
-          {open ? (
-            <BidControls
-              key={item.id}
-              match={match}
-              increment={room.config.defaultBidIncrement}
-              userId={me.id}
-              live={live}
-              closing={seconds === 0}
-              placeBid={placeBid}
-            />
-          ) : (
-            <p className="font-medium">
-              {!highest
-                ? 'Nobody bought this one.'
-                : highest.userId === me.id
-                  ? `✓ It is yours for ${formatCredits(highest.amount)}.`
-                  : `${highest.displayName} bought it for ${formatCredits(highest.amount)}.`}
-            </p>
-          )}
-        </section>
+        {seated ? (
+          <section
+            aria-label="Place a bid"
+            className="panel p-4 max-md:fixed max-md:inset-x-0 max-md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] max-md:z-10 max-md:mb-0 max-md:rounded-none max-md:border-x-0 max-md:py-3 sm:p-5"
+          >
+            {open ? (
+              <BidControls
+                key={item.id}
+                match={match}
+                increment={room.config.defaultBidIncrement}
+                userId={me.id}
+                live={live}
+                closing={seconds === 0}
+                placeBid={placeBid}
+              />
+            ) : (
+              <p className="font-medium">
+                {!highest
+                  ? 'Nobody bought this one.'
+                  : highest.userId === me.id
+                    ? `✓ It is yours for ${formatCredits(highest.amount)}.`
+                    : `${highest.displayName} bought it for ${formatCredits(highest.amount)}.`}
+              </p>
+            )}
+          </section>
+        ) : (
+          <section className="panel flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+            <p className="font-medium">You are watching. Only the players can bid.</p>
+            <Link to="/dashboard" className={secondaryButton}>
+              Stop watching
+            </Link>
+          </section>
+        )}
 
-        {mine && (
+        {seated && mine && (
           <section className="panel p-4 sm:p-5" aria-label="Your credits">
             <dl className="grid grid-cols-3 gap-3">
               {(
@@ -185,6 +209,7 @@ export function AuctionRoom({
             </dl>
           </section>
         )}
+        {chat}
       </div>
 
       <div className="space-y-5">
@@ -227,6 +252,12 @@ export function AuctionRoom({
         {failed && <Notice kind="bad">{messageFor(failed)}</Notice>}
         <section className="panel p-4 sm:p-5">
           <h2 className="text-2xl">Players</h2>
+          {room.spectatorCount > 0 && (
+            <p className="text-sm text-muted">
+              {room.spectatorCount} {room.spectatorCount === 1 ? 'person is' : 'people are'}{' '}
+              watching.
+            </p>
+          )}
           <ul className="mt-1 divide-y divide-line">
             {players.map((player) => (
               <Player
@@ -235,6 +266,11 @@ export function AuctionRoom({
                 isMe={player.userId === me.id}
                 isHost={player.userId === room.hostUserId}
                 leading={open && highest?.userId === player.userId}
+                onOptions={
+                  seated
+                    ? () => onChoose({ userId: player.userId, displayName: player.displayName })
+                    : undefined
+                }
               />
             ))}
           </ul>
@@ -254,17 +290,25 @@ export function AuctionRoom({
             </ol>
           )}
         </section>
-        <ConfirmButton
-          label="Leave auction"
-          title="Leave the auction?"
-          confirmLabel="Leave auction"
-          cancelLabel="Stay"
-          disabled={busy}
-          onConfirm={() => leave.mutate()}
-        >
-          You cannot come back to this auction. You keep what you won, and if you have the highest
-          bid now, it still counts.
-        </ConfirmButton>
+        {seated && room.config.allowSpectators && room.joinCode && (
+          <section className="panel p-4 sm:p-5">
+            <p className="mb-3 font-medium">Friends can watch with this code.</p>
+            <ShareCode code={room.joinCode} />
+          </section>
+        )}
+        {seated && (
+          <ConfirmButton
+            label="Leave auction"
+            title="Leave the auction?"
+            confirmLabel="Leave auction"
+            cancelLabel="Stay"
+            disabled={busy}
+            onConfirm={() => leave.mutate()}
+          >
+            You cannot come back to this auction. You keep what you won, and if you have the highest
+            bid now, it still counts.
+          </ConfirmButton>
+        )}
       </div>
     </div>
   );

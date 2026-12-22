@@ -69,6 +69,10 @@ export const updateProfileSchema = z
   .partial();
 export const settingsSchema = z.strictObject({ reducedMotion: z.boolean() });
 
+export const userRoles = ['PLAYER', 'MODERATOR', 'ADMIN'] as const;
+export const userRoleSchema = z.enum(userRoles);
+export type UserRole = z.infer<typeof userRoleSchema>;
+
 /** Only ever sent to the account's owner. */
 export const meSchema = z.object({
   id: z.uuid(),
@@ -76,6 +80,7 @@ export const meSchema = z.object({
   displayName: z.string(),
   avatarKey: avatarKeySchema,
   email: z.string(),
+  role: userRoleSchema,
   createdAt: z.iso.datetime(),
   /** Null when the display name can be changed now. */
   displayNameLockedUntil: z.iso.datetime().nullable(),

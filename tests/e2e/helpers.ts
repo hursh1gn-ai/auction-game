@@ -1,6 +1,10 @@
+import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
 import { AxeBuilder } from '@axe-core/playwright';
 import { type Browser, expect, type Page } from '@playwright/test';
+import { databaseUrlFile } from './environment.ts';
 
 export const password = 'correct horse battery';
 
@@ -87,4 +91,12 @@ export async function controlLiveConnection(page: Page) {
       blocked = false;
     },
   };
+}
+
+/** Uses the real command line, which is how the first admin is made. */
+export async function setRole(username: string, role: 'moderator' | 'admin') {
+  const env = { ...process.env, DATABASE_URL: await readFile(databaseUrlFile, 'utf8') };
+  await promisify(execFile)(process.execPath, ['database/src/set-role.ts', username, role], {
+    env,
+  });
 }

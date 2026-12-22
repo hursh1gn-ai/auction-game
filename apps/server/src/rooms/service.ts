@@ -12,7 +12,20 @@ import {
   type RoomView,
   startBlockers,
 } from '@auction/shared';
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, not, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  not,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { AppError } from '../errors.ts';
 import { listBids, listLedger, listMatches } from './history.ts';
 import {
@@ -35,7 +48,9 @@ import {
   type Transaction,
 } from './match.ts';
 
-const { categories, matches, roomEvents, roomMembers, rooms, users, wallets } = schema;
+const { categories, matches, roomEvents, roomMembers, rooms, roomSpectators, users, wallets } =
+  schema;
+const MAX_SPECTATORS = 50;
 
 const LOBBY = ['WAITING', 'READY_CHECK'] as const;
 const RUNNING = ['IN_PROGRESS', 'PAUSED'] as const;
@@ -97,12 +112,17 @@ export function createRoomService({ db }: Database, publish: Publish) {
         displayName: users.displayName,
         avatarKey: users.avatarKey,
         ready: roomMembers.ready,
+        muted: roomMembers.muted,
         disconnectedAt: roomMembers.disconnectedAt,
       })
       .from(roomMembers)
       .innerJoin(users, eq(roomMembers.userId, users.id))
       .where(and(eq(roomMembers.roomId, room.id), eq(roomMembers.active, true)))
       .orderBy(asc(roomMembers.joinedAt), asc(roomMembers.id));
+    const [spectators] = await tx
+      .select({ total: count() })
+      .from(roomSpectators)
+      .where(and(eq(roomSpectators.roomId, room.id), eq(roomSpectators.watching, true)));
     return {
       id: room.id,
       sequence: room.eventSequence,
@@ -118,6 +138,7 @@ export function createRoomService({ db }: Database, publish: Publish) {
         avatarKey: avatarKeySchema.catch('star').parse(avatarKey),
         connected: disconnectedAt === null,
       })),
+      spectatorCount: spectators?.total ?? 0,
       match: await loadMatchView(tx, room),
     };
   }
@@ -251,6 +272,42 @@ export function createRoomService({ db }: Database, publish: Publish) {
     }
   }
 
+  /** Lets someone watch a running match. They get no seat, no budget and no vote. */
+  const startWatching = (roomId: string, userId: string) =>
+    change(roomId, async (tx, room) => {
+      const [member] = await tx
+        .select()
+        .from(roomMembers)
+        .where(and(eq(roomMembers.roomId, roomId), eq(roomMembers.userId, userId)));
+      if (member?.active) return null;
+      if (member?.removed) {
+        throw new AppError(403, 'REMOVED_FROM_ROOM', 'The host removed you from this room.');
+      }
+      if (!isRunning(room)) {
+        throw new AppError(409, 'NOT_IN_PROGRESS', 'You can watch while the auction is running.');
+      }
+      if (!auctionConfigSchema.parse(room.config).allowSpectators) {
+        throw new AppError(403, 'SPECTATORS_OFF', 'The host does not allow spectators.');
+      }
+      const watching = await tx
+        .select({ userId: roomSpectators.userId })
+        .from(roomSpectators)
+        .where(and(eq(roomSpectators.roomId, roomId), eq(roomSpectators.watching, true)));
+      if (watching.length >= MAX_SPECTATORS && !watching.some((s) => s.userId === userId)) {
+        throw new AppError(409, 'ROOM_FULL', 'Too many people are watching this auction.');
+      }
+      await tx.insert(roomSpectators).values({ roomId, userId }).onConflictDoNothing();
+      return null;
+    });
+
+  async function isSpectator(tx: Transaction | Database['db'], roomId: string, userId: string) {
+    const [found] = await tx
+      .select({ userId: roomSpectators.userId })
+      .from(roomSpectators)
+      .where(and(eq(roomSpectators.roomId, roomId), eq(roomSpectators.userId, userId)));
+    return Boolean(found);
+  }
+
   async function findOpenRoomByCode(code: string) {
     const [room] = await db.select().from(rooms).where(eq(rooms.joinCode, code));
     if (!room) {
@@ -294,6 +351,7 @@ export function createRoomService({ db }: Database, publish: Publish) {
         hostName: inRoom.find((p) => p.userId === room.hostUserId)?.displayName ?? 'Unknown',
         participantCount: inRoom.length,
         closedTo: !inLobby(room) ? 'STARTED' : full ? 'FULL' : null,
+        canWatch: isRunning(room) && config.allowSpectators,
         config,
         categoryName: config.categorySlug ? (names.get(config.categorySlug) ?? null) : null,
       };
@@ -321,15 +379,18 @@ export function createRoomService({ db }: Database, publish: Publish) {
   const resultsNotFound = () =>
     new AppError(404, 'NOT_FOUND', 'That match does not exist, or you did not play in it.');
 
-  /** The room of a finished match that this person played in. */
-  async function requireFinished(matchId: string, userId: string) {
+  /** The room of a finished match that this person played in or, if that is enough, watched. */
+  async function requireFinished(matchId: string, userId: string, who: 'player' | 'viewer') {
     const [found] = await db
-      .select({ room: rooms })
+      .select({ room: rooms, walletId: wallets.id })
       .from(matches)
       .innerJoin(rooms, eq(matches.roomId, rooms.id))
-      .innerJoin(wallets, and(eq(wallets.matchId, matches.id), eq(wallets.userId, userId)))
+      .leftJoin(wallets, and(eq(wallets.matchId, matches.id), eq(wallets.userId, userId)))
       .where(and(eq(matches.id, matchId), isNotNull(matches.completedAt)));
-    if (!found) throw resultsNotFound();
+    const allowed =
+      found?.walletId ||
+      (found && who === 'viewer' && (await isSpectator(db, found.room.id, userId)));
+    if (!found || !allowed) throw resultsNotFound();
     return found.room;
   }
 
@@ -344,14 +405,17 @@ export function createRoomService({ db }: Database, publish: Publish) {
   return {
     create: (userId: string, settings: RoomSettings) => createRoom(userId, settings),
 
-    /** For people with a seat in the room, and for players once their match is over. */
+    /** For people with a seat in the room, spectators, and players once their match is over. */
     view: (roomId: string, userId: string) =>
       db.transaction(async (tx) => {
         const [room] = await tx.select().from(rooms).where(eq(rooms.id, roomId)).for('share');
         if (!room) throw notFound();
         // After a match, everyone who played may look back at it.
         const finished = room.status === 'COMPLETED' && (await hasPlayed(tx, roomId, userId));
-        if (!finished) await requireSeat(tx, room, userId);
+        const mayWatch =
+          (isRunning(room) || room.status === 'COMPLETED') &&
+          (await isSpectator(tx, roomId, userId));
+        if (!finished && !mayWatch) await requireSeat(tx, room, userId);
         return toView(tx, room);
       }),
 
@@ -381,17 +445,51 @@ export function createRoomService({ db }: Database, publish: Publish) {
         .where(
           and(
             eq(rooms.visibility, 'PUBLIC'),
-            inArray(rooms.status, [...LOBBY]),
+            inArray(rooms.status, [...LOBBY, ...RUNNING]),
             inArray(rooms.id, someoneConnected),
           ),
         )
         .orderBy(desc(rooms.createdAt))
         .limit(50);
-      return (await toPreviews(found)).filter((room) => room.closedTo === null);
+      return (await toPreviews(found)).filter((room) => room.closedTo === null || room.canWatch);
     },
 
     joinByCode: async (code: string, userId: string) =>
       takeSeat((await findOpenRoomByCode(code)).id, userId),
+
+    watchByCode: async (code: string, userId: string) =>
+      startWatching((await findOpenRoomByCode(code)).id, userId),
+
+    async watchPublic(roomId: string, userId: string) {
+      const [room] = await db
+        .select({ visibility: rooms.visibility })
+        .from(rooms)
+        .where(eq(rooms.id, roomId));
+      if (room?.visibility !== 'PUBLIC') throw notFound();
+      return startWatching(roomId, userId);
+    },
+
+    /** Works in the lobby and during the match. */
+    setMuted: (roomId: string, userId: string, targetId: string, muted: boolean) =>
+      change(roomId, async (tx, room) => {
+        await requireHost(tx, room, userId);
+        const seat = await requireSeat(tx, room, targetId);
+        if (seat.muted === muted) return null;
+        await tx.update(roomMembers).set({ muted }).where(eq(roomMembers.id, seat.id));
+        return { type: 'participant_muted', payload: { userId: targetId, muted } };
+      }),
+
+    /** For staff. The caller records why, in the same transaction. */
+    closeByStaff: (roomId: string, record: (tx: Transaction, room: Room) => Promise<void>) =>
+      change(roomId, async (tx, room) => {
+        if (!inLobby(room) && !isRunning(room)) {
+          throw new AppError(409, 'CONFLICT', 'This room has already closed.');
+        }
+        await record(tx, room);
+        return inLobby(room)
+          ? closeRoom(tx, room, 'closed_by_staff')
+          : abandonMatch(tx, room, Date.now());
+      }),
 
     async joinPublic(roomId: string, userId: string) {
       const [room] = await db
@@ -553,7 +651,8 @@ export function createRoomService({ db }: Database, publish: Publish) {
     },
 
     async results(matchId: string, userId: string) {
-      const results = await db.transaction((tx) => loadResults(tx, matchId, userId));
+      await requireFinished(matchId, userId, 'viewer');
+      const results = await db.transaction((tx) => loadResults(tx, matchId));
       if (!results) throw resultsNotFound();
       return results;
     },
@@ -561,7 +660,7 @@ export function createRoomService({ db }: Database, publish: Publish) {
     history: (userId: string, page: number) => listMatches(db, userId, page),
 
     async bidHistory(matchId: string, userId: string, page: number) {
-      await requireFinished(matchId, userId);
+      await requireFinished(matchId, userId, 'viewer');
       return listBids(db, matchId, page);
     },
 
@@ -569,14 +668,14 @@ export function createRoomService({ db }: Database, publish: Publish) {
       listLedger(db, userId, query),
 
     async previewRematch(matchId: string, userId: string) {
-      await requireFinished(matchId, userId);
+      await requireFinished(matchId, userId, 'player');
       const room = await findRematch(matchId);
       return room ? ((await toPreviews([room]))[0] ?? null) : null;
     },
 
     /** The first player to ask opens a room with the same settings. The others join it. */
     async rematch(matchId: string, userId: string): Promise<RoomView> {
-      const { name, visibility, config } = await requireFinished(matchId, userId);
+      const { name, visibility, config } = await requireFinished(matchId, userId, 'player');
       const open = await findRematch(matchId);
       if (open) return takeSeat(open.id, userId);
       const settings = { name, visibility, config: auctionConfigSchema.parse(config) };
@@ -595,7 +694,21 @@ export function createRoomService({ db }: Database, publish: Publish) {
       change(roomId, async (tx, room) => {
         const seat = (await seats(tx, room.id)).find((s) => s.userId === userId);
         const connected = isConnected();
-        if (!seat || connected === (seat.disconnectedAt === null)) return null;
+        if (!seat) {
+          const changed = await tx
+            .update(roomSpectators)
+            .set({ watching: connected })
+            .where(
+              and(
+                eq(roomSpectators.roomId, roomId),
+                eq(roomSpectators.userId, userId),
+                not(eq(roomSpectators.watching, connected)),
+              ),
+            )
+            .returning({ userId: roomSpectators.userId });
+          return changed.length > 0 ? { type: 'spectators_changed', payload: {} } : null;
+        }
+        if (connected === (seat.disconnectedAt === null)) return null;
         await tx
           .update(roomMembers)
           .set({ disconnectedAt: connected ? null : sql`now()` })
@@ -609,6 +722,10 @@ export function createRoomService({ db }: Database, publish: Publish) {
         .update(roomMembers)
         .set({ disconnectedAt: sql`now()` })
         .where(and(eq(roomMembers.active, true), isNull(roomMembers.disconnectedAt)));
+      await db
+        .update(roomSpectators)
+        .set({ watching: false })
+        .where(eq(roomSpectators.watching, true));
     },
 
     /** Applies the grace periods. Each change re-checks its reason once the room is locked. */

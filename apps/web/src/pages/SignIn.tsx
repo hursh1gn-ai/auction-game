@@ -1,7 +1,7 @@
 import { signInSchema, signUpSchema } from '@auction/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
-import { meQuery, post } from '../api.ts';
+import { isPersonal, meQuery, post } from '../api.ts';
 import { FieldsForm } from '../components/FieldsForm.tsx';
 import { PageTitle, textLink } from '../components/ui.tsx';
 
@@ -10,6 +10,8 @@ function useEnter() {
   const queryClient = useQueryClient();
   return async (path: string, body: unknown) => {
     await post(path, body);
+    // Whoever used this tab before may have been signed out without a visit to the settings.
+    queryClient.removeQueries({ predicate: isPersonal });
     await queryClient.fetchQuery({ ...meQuery, staleTime: 0 });
   };
 }

@@ -171,6 +171,7 @@ export function Results({ matchId }: { matchId: string }) {
     return <Failure error={results.error} onRetry={() => void results.refetch()} />;
   }
   const { roomName, completedAt, players, unsold, notOffered } = results.data;
+  const played = players.some((p) => p.userId === me.id);
   const mineFirst = players.toSorted(
     (a, b) => Number(b.userId === me.id) - Number(a.userId === me.id),
   );
@@ -191,7 +192,7 @@ export function Results({ matchId }: { matchId: string }) {
             `Highest price: ${top.snapshot.name}, ${formatCredits(top.price)}, bought by ${top.buyer === 'You' ? 'you' : top.buyer}.`}
         </p>
       </div>
-      <Rematch matchId={matchId} />
+      {played && <Rematch matchId={matchId} />}
       {mineFirst.map((player) => (
         <PlayerResult key={player.userId} player={player} isMe={player.userId === me.id} />
       ))}
@@ -206,9 +207,11 @@ export function Results({ matchId }: { matchId: string }) {
         >
           {showBids ? 'Hide all bids' : 'Show all bids'}
         </button>
-        <Link to={`/credits?match=${matchId}`} className={secondaryButton}>
-          Your credit history
-        </Link>
+        {played && (
+          <Link to={`/credits?match=${matchId}`} className={secondaryButton}>
+            Your credit history
+          </Link>
+        )}
         <button
           type="button"
           className={secondaryButton}

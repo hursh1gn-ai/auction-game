@@ -21,6 +21,7 @@ export async function createTestDatabase() {
   url.pathname = `/${name}`;
   const database = createDatabase(url.href);
   return {
+    url: url.href,
     database,
     destroy: async () => {
       await database.close();

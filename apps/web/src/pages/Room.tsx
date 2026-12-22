@@ -1,12 +1,14 @@
 import { type Participant, roomViewSchema, type RoomView, startBlockers } from '@auction/shared';
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api, post } from '../api.ts';
 import { AuctionRoom } from '../components/AuctionRoom.tsx';
 import { Avatar } from '../components/Avatar.tsx';
 import { ConfirmButton } from '../components/ConfirmButton.tsx';
 import { Results } from '../components/Results.tsx';
+import { ChatPanel } from '../components/ChatPanel.tsx';
+import { type ChosenPerson, OptionsButton, PersonDialog } from '../components/PersonDialog.tsx';
 import { RoomRules } from '../components/RoomRules.tsx';
 import { RoomSettingsForm } from '../components/RoomSettingsForm.tsx';
 import { ShareCode } from '../components/ShareCode.tsx';
@@ -28,6 +30,7 @@ const departures: Record<string, string> = {
   closed_by_host: 'The host closed this room.',
   everyone_left: 'This room has closed.',
   abandoned: 'This room closed because nobody was here.',
+  closed_by_staff: 'A moderator closed this room.',
 };
 
 function ConnectionStatus({
@@ -66,10 +69,11 @@ interface PersonProps {
   /** Given to the host, for other people. */
   onRemove?: (() => void) | undefined;
   onMakeHost?: (() => void) | undefined;
+  onOptions: () => void;
   disabled: boolean;
 }
 
-function Person({ person, isMe, isHost, onRemove, onMakeHost, disabled }: PersonProps) {
+function Person({ person, isMe, isHost, onRemove, onMakeHost, onOptions, disabled }: PersonProps) {
   const state = !person.connected
     ? { icon: '○', text: 'Offline', color: 'text-muted' }
     : isHost
@@ -88,12 +92,16 @@ function Person({ person, isMe, isHost, onRemove, onMakeHost, disabled }: Person
           {person.displayName}
           {isMe && <span className="font-normal text-muted"> (you)</span>}
         </p>
-        <p className="truncate text-sm text-muted">@{person.username}</p>
+        <p className="truncate text-sm text-muted">
+          @{person.username}
+          {person.muted && ', muted'}
+        </p>
       </div>
       <p className={`font-medium ${state.color}`}>
         <span aria-hidden="true">{state.icon} </span>
         {isHost && !person.connected ? 'Host, offline' : state.text}
       </p>
+      {!isMe && <OptionsButton name={person.displayName} onClick={onOptions} />}
       {onRemove && onMakeHost && (
         <div className="flex w-full gap-2 sm:w-auto">
           <button
@@ -124,10 +132,14 @@ function Lobby({
   room,
   live,
   receive,
+  onChoose,
+  chat,
 }: {
   room: RoomView;
   live: boolean;
   receive: (r: RoomView) => void;
+  onChoose: (person: ChosenPerson) => void;
+  chat: ReactNode;
 }) {
   const me = useMe();
   const navigate = useNavigate();
@@ -216,6 +228,9 @@ function Lobby({
                   isMe={person.userId === me.id}
                   isHost={person.userId === room.hostUserId}
                   disabled={busy}
+                  onOptions={() =>
+                    onChoose({ userId: person.userId, displayName: person.displayName })
+                  }
                   onRemove={manage ? () => change.mutate({ path: 'remove', body }) : undefined}
                   onMakeHost={manage ? () => change.mutate({ path: 'host', body }) : undefined}
                 />
@@ -256,6 +271,7 @@ function Lobby({
           </section>
         )}
         {failed && <Notice kind="bad">{messageFor(failed)}</Notice>}
+        {chat}
       </div>
 
       <div className="space-y-5">
@@ -317,8 +333,9 @@ export function RoomPage() {
 
 function OpenRoom({ roomId }: { roomId: string }) {
   const me = useMe();
-  const { room, connection, refusal, departure, clockOffset, receive, reconnect, placeBid } =
-    useRoom(roomId, me.id);
+  const followed = useRoom(roomId, me.id);
+  const { room, connection, refusal, departure, receive, reconnect } = followed;
+  const [person, setPerson] = useState<ChosenPerson | null>(null);
 
   const ended = departure ? (departures[departure] ?? 'You are no longer in this room.') : refusal;
   if (ended) {
@@ -342,6 +359,16 @@ function OpenRoom({ roomId }: { roomId: string }) {
     );
   }
   const live = connection === 'live';
+  const self = room.participants.find((p) => p.userId === me.id);
+  const chat = self && room.config.allowChat && (
+    <ChatPanel
+      messages={followed.chat}
+      live={live}
+      muted={self.muted}
+      sendChat={followed.sendChat}
+      onChoose={setPerson}
+    />
+  );
   if (room.match && room.status === 'COMPLETED') return <Results matchId={room.match.id} />;
   return (
     <div className="space-y-6">
@@ -352,15 +379,26 @@ function OpenRoom({ roomId }: { roomId: string }) {
         <ConnectionStatus connection={connection} onRetry={reconnect} />
       </div>
       {!room.match ? (
-        <Lobby room={room} live={live} receive={receive} />
+        <Lobby room={room} live={live} receive={receive} onChoose={setPerson} chat={chat} />
       ) : (
         <AuctionRoom
           room={room}
           match={room.match}
           live={live}
-          clockOffset={clockOffset}
+          clockOffset={followed.clockOffset}
           receive={receive}
-          placeBid={placeBid}
+          placeBid={followed.placeBid}
+          onChoose={setPerson}
+          chat={chat}
+        />
+      )}
+      {person && (
+        <PersonDialog
+          room={room}
+          person={person}
+          receive={receive}
+          refreshChat={followed.refreshChat}
+          onClose={() => setPerson(null)}
         />
       )}
     </div>

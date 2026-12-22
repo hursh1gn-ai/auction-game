@@ -17,6 +17,7 @@ const readyInput = z.strictObject({ ready: z.boolean() });
 const openInput = z.strictObject({ open: z.boolean() });
 const pausedInput = z.strictObject({ paused: z.boolean() });
 const itemInput = z.strictObject({ matchItemId: z.uuid() });
+const muteInput = z.strictObject({ userId: z.uuid(), muted: z.boolean() });
 const personInput = z.strictObject({ userId: z.uuid() });
 const roomParams = z.object({ roomId: z.uuid('That is not a room.') });
 const matchParams = z.object({ matchId: z.uuid('That is not a match.') });
@@ -61,6 +62,12 @@ export function registerRoomRoutes(
     const { code } = parseInput(codeInput, request.body);
     limitCodes(request, userId);
     return rooms.previewByCode(code);
+  });
+  app.post('/api/rooms/watch', async (request, reply) => {
+    const userId = await requireUser(request, reply);
+    const { code } = parseInput(codeInput, request.body);
+    limitCodes(request, userId);
+    return rooms.watchByCode(code, userId);
   });
   app.post('/api/rooms/join', async (request, reply) => {
     const userId = await requireUser(request, reply);
@@ -108,6 +115,10 @@ export function registerRoomRoutes(
   );
   action('POST', 'remove', personInput, (id, userId, person) =>
     rooms.removeParticipant(id, userId, person.userId),
+  );
+  action('POST', 'watch', null, (id, userId) => rooms.watchPublic(id, userId));
+  action('POST', 'mute', muteInput, (id, userId, input) =>
+    rooms.setMuted(id, userId, input.userId, input.muted),
   );
   action('POST', 'start', null, (id, userId) => rooms.start(id, userId));
   action('POST', 'pause', pausedInput, (id, userId, { paused }) =>

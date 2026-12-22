@@ -28,8 +28,11 @@ export function JoinRoomPage() {
   const linked = joinCodeSchema.safeParse(params.get('code') ?? '');
   const [found, setFound] = useState<{ code: string; preview: RoomPreview } | null>(null);
   const join = useMutation({
-    mutationFn: (code: string) =>
-      api('/rooms/join', roomViewSchema, { method: 'POST', body: { code } }),
+    mutationFn: ({ code, watch }: { code: string; watch: boolean }) =>
+      api(watch ? '/rooms/watch' : '/rooms/join', roomViewSchema, {
+        method: 'POST',
+        body: { code },
+      }),
     onSuccess: (room) => navigate(`/rooms/${room.id}`),
   });
 
@@ -82,17 +85,19 @@ export function JoinRoomPage() {
         <RoomRules config={preview.config} category={preview.categoryName} />
         {preview.closedTo === 'FULL' && <Notice kind="bad">This room is full.</Notice>}
         {preview.closedTo === 'STARTED' && (
-          <Notice kind="bad">This auction has already started.</Notice>
+          <Notice kind="bad">
+            This auction has already started.{preview.canWatch && ' You can still watch it.'}
+          </Notice>
         )}
         {join.isError && <Notice kind="bad">{messageFor(join.error)}</Notice>}
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
             className={primaryButton}
-            disabled={preview.closedTo !== null || join.isPending}
-            onClick={() => join.mutate(code)}
+            disabled={(preview.closedTo !== null && !preview.canWatch) || join.isPending}
+            onClick={() => join.mutate({ code, watch: preview.canWatch })}
           >
-            {join.isPending ? 'Joining…' : 'Join this room'}
+            {join.isPending ? 'Joining…' : preview.canWatch ? 'Watch' : 'Join this room'}
           </button>
           <button type="button" className={secondaryButton} onClick={() => setFound(null)}>
             Use another code

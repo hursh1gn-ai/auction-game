@@ -9,6 +9,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -28,6 +29,8 @@ export const userStatus = pgEnum('user_status', [
   'PENDING_DELETION',
 ]);
 
+export const userRole = pgEnum('user_role', ['PLAYER', 'MODERATOR', 'ADMIN']);
+
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
   /** Always lower case, so the unique constraint ignores capital letters. */
@@ -38,6 +41,8 @@ export const users = pgTable('users', {
   email: text('email').notNull().unique(),
   emailVerified: boolean('email_verified').notNull().default(false),
   status: userStatus('status').notNull().default('ACTIVE'),
+  role: userRole('role').notNull().default('PLAYER'),
+  chatMutedUntil: timestamp('chat_muted_until', { withTimezone: true }),
   lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
   ...timestamps,
 });
@@ -205,6 +210,8 @@ export const roomMembers = pgTable(
     /** The host removed this person, who may not come back. */
     removed: boolean('removed').notNull().default(false),
     ready: boolean('ready').notNull().default(false),
+    /** Muted in the chat of this room by its host. */
+    muted: boolean('muted').notNull().default(false),
     /** Null while at least one of their browsers is connected. */
     disconnectedAt: timestamp('disconnected_at', { withTimezone: true }).defaultNow(),
     joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
@@ -216,6 +223,23 @@ export const roomMembers = pgTable(
       .on(t.userId)
       .where(sql`${t.active}`),
   ],
+);
+
+/** People who may watch a room. They never count as participants. */
+export const roomSpectators = pgTable(
+  'room_spectators',
+  {
+    roomId: uuid('room_id')
+      .notNull()
+      .references(() => rooms.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    /** True while at least one of their browsers is connected. */
+    watching: boolean('watching').notNull().default(false),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [primaryKey({ columns: [t.roomId, t.userId] })],
 );
 
 /** Append-only history of each room. */
@@ -388,4 +412,114 @@ export const ownerships = pgTable(
     acquiredAt: timestamp('acquired_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('ownerships_match_user_idx').on(t.matchId, t.userId)],
+);
+
+export const chatMessages = pgTable(
+  'chat_messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    roomId: uuid('room_id')
+      .notNull()
+      .references(() => rooms.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    body: text('body').notNull(),
+    /** Hidden by staff. The text stays as evidence. */
+    hidden: boolean('hidden').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+  },
+  (t) => [index('chat_messages_room_created_idx').on(t.roomId, t.createdAt)],
+);
+
+/** The blocker does not see the other person's chat messages. */
+export const userBlocks = pgTable(
+  'user_blocks',
+  {
+    blockerId: uuid('blocker_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    blockedId: uuid('blocked_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    primaryKey({ columns: [t.blockerId, t.blockedId] }),
+    index('user_blocks_blocked_idx').on(t.blockedId),
+    check('user_blocks_not_self', sql`${t.blockerId} <> ${t.blockedId}`),
+  ],
+);
+
+export const reportReason = pgEnum('report_reason', [
+  'THREATS',
+  'HARASSMENT',
+  'CHEATING',
+  'NAME',
+  'SPAM',
+  'OTHER',
+]);
+export const reportStatus = pgEnum('report_status', ['OPEN', 'RESOLVED', 'DISMISSED']);
+
+export const reports = pgTable(
+  'reports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    reporterId: uuid('reporter_id')
+      .notNull()
+      .references(() => users.id),
+    targetId: uuid('target_id')
+      .notNull()
+      .references(() => users.id),
+    roomId: uuid('room_id')
+      .notNull()
+      .references(() => rooms.id),
+    messageId: uuid('message_id').references(() => chatMessages.id),
+    reason: reportReason('reason').notNull(),
+    details: text('details').notNull(),
+    status: reportStatus('status').notNull().default('OPEN'),
+    resolution: text('resolution'),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    // Repeating a report does not make the queue longer.
+    uniqueIndex('reports_one_open')
+      .on(t.reporterId, t.targetId, t.roomId)
+      .where(sql`${t.status} = 'OPEN'`),
+    index('reports_status_created_idx').on(t.status, t.createdAt),
+    index('reports_target_idx').on(t.targetId),
+  ],
+);
+
+export const announcements = pgTable('announcements', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  body: text('body').notNull(),
+  endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+  createdAt: timestamps.createdAt,
+});
+
+/** Every staff action. Rows are never changed or removed; a database trigger enforces it. */
+export const auditLog = pgTable(
+  'audit_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Null for the command line. */
+    actorId: uuid('actor_id').references(() => users.id),
+    action: text('action').notNull(),
+    targetType: text('target_type').notNull(),
+    targetId: text('target_id').notNull(),
+    targetName: text('target_name').notNull(),
+    reason: text('reason').notNull(),
+    before: jsonb('before').$type<Record<string, unknown>>(),
+    after: jsonb('after').$type<Record<string, unknown>>(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+  },
+  (t) => [
+    index('audit_log_created_idx').on(t.createdAt),
+    index('audit_log_target_idx').on(t.targetType, t.targetId),
+  ],
 );

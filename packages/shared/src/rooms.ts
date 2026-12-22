@@ -49,6 +49,8 @@ export const participantSchema = z.object({
   avatarKey: avatarKeySchema,
   ready: z.boolean(),
   connected: z.boolean(),
+  /** The host has muted this person in the chat of this room. */
+  muted: z.boolean(),
 });
 export type Participant = z.infer<typeof participantSchema>;
 
@@ -66,6 +68,7 @@ export const roomViewSchema = z.object({
   categoryName: z.string().nullable(),
   /** In the order they joined. */
   participants: z.array(participantSchema),
+  spectatorCount: z.int(),
   /** Null until the auction starts. */
   match: matchViewSchema.nullable(),
 });
@@ -79,6 +82,8 @@ export const roomPreviewSchema = z.object({
   participantCount: z.int(),
   /** Null when the room can be joined. */
   closedTo: z.enum(['FULL', 'STARTED']).nullable(),
+  /** The auction is running and lets others watch. */
+  canWatch: z.boolean(),
   config: auctionConfigSchema,
   categoryName: z.string().nullable(),
 });
@@ -93,6 +98,8 @@ export const roomEventTypes = [
   'participant_left',
   'participant_ready_changed',
   'participant_connection_changed',
+  'participant_muted',
+  'spectators_changed',
   'host_changed',
   'room_settings_changed',
   'ready_check_started',

@@ -26,6 +26,12 @@ export const errorCodes = [
   'NOT_READY',
   'NOT_IN_PROGRESS',
   'ITEM_HAS_BIDS',
+  'CHAT_OFF',
+  'CHAT_MUTED',
+  'SPECTATORS_OFF',
+  'STAFF_ONLY',
+  'SIGN_IN_AGAIN',
+  'CONFLICT',
   'SERVER_BUSY',
 ] as const;
 export type ErrorCode = (typeof errorCodes)[number];

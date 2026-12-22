@@ -32,6 +32,8 @@ export const auctionConfigSchema = z
     /** Null means items come from every category. */
     categorySlug: z.string().max(60).nullable().default(null),
     itemCount: wholeNumber(1, 50).default(10),
+    allowSpectators: z.boolean().default(true),
+    allowChat: z.boolean().default(true),
   })
   .refine((c) => c.minParticipants <= c.maxParticipants, {
     path: ['minParticipants'],

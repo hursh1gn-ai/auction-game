@@ -1,6 +1,7 @@
 import type { Me } from '@auction/shared';
 import { useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { Announcement } from './Announcement.tsx';
 import { Avatar } from './Avatar.tsx';
 import { GavelIcon, GridIcon, HomeIcon, PersonIcon, SlidersIcon } from './icons.tsx';
 import { textLink } from './ui.tsx';
@@ -54,6 +55,7 @@ export function Layout({ me }: { me: Me | null }) {
           )}
         </div>
       </header>
+      {me && <Announcement />}
       <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col md:flex-row">
         {me && (
           // Along the bottom on phones, within thumb reach. Down the side on wider screens.

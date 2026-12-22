@@ -30,6 +30,7 @@ export function registerMeRoutes(app: FastifyInstance, { db }: Database, require
       displayName: user.displayName,
       avatarKey: avatarKeySchema.catch('star').parse(user.avatarKey),
       email: user.email,
+      role: user.role,
       createdAt: user.createdAt.toISOString(),
       displayNameLockedUntil: lockedUntil > Date.now() ? new Date(lockedUntil).toISOString() : null,
       settings: { reducedMotion: row.reducedMotion ?? false },

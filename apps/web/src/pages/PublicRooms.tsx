@@ -1,4 +1,4 @@
-import { publicRoomsSchema, roomViewSchema } from '@auction/shared';
+import { publicRoomsSchema, type RoomPreview, roomViewSchema } from '@auction/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
 import { api } from '../api.ts';
@@ -21,7 +21,8 @@ export function PublicRoomsPage() {
     refetchInterval: 5_000,
   });
   const join = useMutation({
-    mutationFn: (id: string) => api(`/rooms/${id}/join`, roomViewSchema, { method: 'POST' }),
+    mutationFn: ({ id, canWatch }: RoomPreview) =>
+      api(`/rooms/${id}/${canWatch ? 'watch' : 'join'}`, roomViewSchema, { method: 'POST' }),
     onSuccess: (room) => navigate(`/rooms/${room.id}`),
     onError: () => void rooms.refetch(),
   });
@@ -40,16 +41,17 @@ export function PublicRoomsPage() {
                     <p className="text-muted">
                       Hosted by {room.hostName}. {room.participantCount} of{' '}
                       {room.config.maxParticipants} places taken.
+                      {room.canWatch && ' Already started.'}
                     </p>
                   </div>
                   <button
                     type="button"
                     className={primaryButton}
                     disabled={join.isPending}
-                    aria-label={`Join ${room.name}`}
-                    onClick={() => join.mutate(room.id)}
+                    aria-label={`${room.canWatch ? 'Watch' : 'Join'} ${room.name}`}
+                    onClick={() => join.mutate(room)}
                   >
-                    Join
+                    {room.canWatch ? 'Watch' : 'Join'}
                   </button>
                 </div>
                 <details>

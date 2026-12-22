@@ -1,8 +1,15 @@
-import { changePasswordSchema, meSchema } from '@auction/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { api, meQuery, post } from '../api.ts';
+import { blockListSchema, changePasswordSchema, meSchema } from '@auction/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, isPersonal, meQuery, post } from '../api.ts';
 import { FieldsForm } from '../components/FieldsForm.tsx';
-import { messageFor, Notice, PageTitle, secondaryButton } from '../components/ui.tsx';
+import {
+  Failure,
+  Loading,
+  messageFor,
+  Notice,
+  PageTitle,
+  secondaryButton,
+} from '../components/ui.tsx';
 import { useMe } from '../useMe.ts';
 
 export function SettingsPage() {
@@ -13,12 +20,21 @@ export function SettingsPage() {
       api('/me/settings', meSchema, { method: 'PUT', body: settings }),
     onSuccess: (next) => queryClient.setQueryData(meQuery.queryKey, next),
   });
+  const blocks = useQuery({
+    queryKey: ['me', 'blocks'],
+    queryFn: ({ signal }) => api('/me/blocks', blockListSchema, { signal }),
+  });
+  const unblock = useMutation({
+    mutationFn: (userId: string) =>
+      api('/me/blocks', blockListSchema, { method: 'POST', body: { userId, blocked: false } }),
+    onSuccess: (list) => queryClient.setQueryData(['me', 'blocks'], list),
+  });
   const signOut = useMutation({
     mutationFn: () => post('/auth/sign-out'),
     onSuccess: () => {
       queryClient.setQueryData(meQuery.queryKey, null);
       // Leaves nothing behind for the next person who uses this device.
-      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'me' });
+      queryClient.removeQueries({ predicate: isPersonal });
     },
   });
 
@@ -44,6 +60,43 @@ export function SettingsPage() {
           </span>
         </label>
         {saveSettings.isError && <Notice kind="bad">{messageFor(saveSettings.error)}</Notice>}
+      </section>
+
+      <section className="panel space-y-4 p-5 sm:p-6">
+        <h2 className="text-3xl">Blocked players</h2>
+        <p className="text-muted">
+          You do not see their chat messages. To block someone, open the options next to their name
+          in a room.
+        </p>
+        {blocks.data ? (
+          blocks.data.blocked.length > 0 ? (
+            <ul className="divide-y divide-line">
+              {blocks.data.blocked.map(({ userId, displayName, username }) => (
+                <li key={userId} className="flex items-center justify-between gap-3 py-2">
+                  <span className="min-w-0 truncate">
+                    {displayName} <span className="text-muted">@{username}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className={secondaryButton}
+                    aria-label={`Unblock ${displayName}`}
+                    disabled={unblock.isPending}
+                    onClick={() => unblock.mutate(userId)}
+                  >
+                    Unblock
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>You have not blocked anyone.</p>
+          )
+        ) : blocks.isError ? (
+          <Failure error={blocks.error} onRetry={() => void blocks.refetch()} />
+        ) : (
+          <Loading label="Loading" />
+        )}
+        {unblock.isError && <Notice kind="bad">{messageFor(unblock.error)}</Notice>}
       </section>
 
       <section className="panel space-y-4 p-5 sm:p-6">

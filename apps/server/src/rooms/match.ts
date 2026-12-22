@@ -632,17 +632,12 @@ export async function hasPlayed(tx: Transaction, roomId: string, userId: string)
   return Boolean(wallet);
 }
 
-/** Null unless the match is finished and this person played in it. */
-export async function loadResults(
-  tx: Transaction,
-  matchId: string,
-  userId: string,
-): Promise<MatchResults | null> {
+/** Null unless the match is finished. The caller checks who is asking. */
+export async function loadResults(tx: Transaction, matchId: string): Promise<MatchResults | null> {
   const [found] = await tx
     .select({ match: matches, roomName: rooms.name })
     .from(matches)
     .innerJoin(rooms, eq(matches.roomId, rooms.id))
-    .innerJoin(wallets, and(eq(wallets.matchId, matches.id), eq(wallets.userId, userId)))
     .where(eq(matches.id, matchId));
   if (!found?.match.completedAt) return null;
   const { match, roomName } = found;

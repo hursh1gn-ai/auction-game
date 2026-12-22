@@ -19,6 +19,8 @@ describe('auctionConfigSchema', () => {
       minimumStartingPrice: 100,
       categorySlug: null,
       itemCount: 10,
+      allowSpectators: true,
+      allowChat: true,
     });
   });
 

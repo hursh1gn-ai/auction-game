@@ -35,6 +35,8 @@ function read(data: FormData) {
       minimumStartingPrice: config('minimumStartingPrice'),
       defaultBidIncrement: config('defaultBidIncrement'),
       timerSeconds: config('timerSeconds'),
+      allowSpectators: data.get('config.allowSpectators') === 'on',
+      allowChat: data.get('config.allowChat') === 'on',
       antiSniping: {
         enabled: data.get('config.antiSniping.enabled') === 'on',
         triggerWindowSeconds: antiSniping('triggerWindowSeconds'),
@@ -135,6 +137,27 @@ export function RoomSettingsForm({ initial = defaults, ...form }: RoomSettingsFo
               {numberField('timerSeconds', 'Seconds for each item', config.timerSeconds)}
               {numberField('minParticipants', 'Fewest players', config.minParticipants)}
               {numberField('maxParticipants', 'Most players', config.maxParticipants)}
+            </div>
+            <div>
+              {(
+                [
+                  ['allowChat', 'Players can chat', config.allowChat],
+                  ['allowSpectators', 'Others can watch once it starts', config.allowSpectators],
+                ] as const
+              ).map(([name, label, checked]) => (
+                <label
+                  key={name}
+                  className="flex min-h-11 cursor-pointer items-center gap-3 font-medium"
+                >
+                  <input
+                    type="checkbox"
+                    name={`config.${name}`}
+                    defaultChecked={checked}
+                    className="size-5 shrink-0 accent-accent"
+                  />
+                  {label}
+                </label>
+              ))}
             </div>
             <details className="rounded-lg border border-line p-4">
               <summary className="min-h-6 cursor-pointer font-semibold">Bidding rules</summary>

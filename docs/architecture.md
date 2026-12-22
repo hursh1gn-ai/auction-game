@@ -85,6 +85,24 @@ When the server starts, an open item gets at least 10 seconds, so players can co
 
 Browsers measure how far their clock is from the server's and only use it to draw the countdown.
 
+## Spectators and chat
+
+Spectators have their own table and never get a seat, so no rule about players needs an exception for them. They follow the
+same live channel as the players. A bid from a spectator fails like a bid from any outsider.
+
+Chat has a separate channel that only seated players join, and it never locks the room, so it cannot hold up a bid. The
+server cleans the text, applies the host's and the moderators' mutes, and leaves out people who blocked the sender.
+
+## Staff
+
+`routes/admin.ts` holds every staff route. Each one names the role it needs and reads the role from the database on every
+request. Staff also need to have signed in within the last 12 hours. Each change and its log entry are saved in one
+transaction, and a database trigger refuses changes to the log.
+
+Moderators handle reports, mute and suspend players, and inspect rooms. Admins can also ban, give roles, close rooms, edit
+the catalogue and publish an announcement. Nobody can act on themselves or on staff at their own level. Nothing here can
+change a bid, a sale or a finished match.
+
 ## History and rematches
 
 `rooms/history.ts` reads finished matches, their bids and the credit ledger. Results and bids are only for people who played

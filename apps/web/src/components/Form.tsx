@@ -1,4 +1,10 @@
-import { type FormEvent, type InputHTMLAttributes, type ReactNode, useState } from 'react';
+import {
+  type FormEvent,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type TextareaHTMLAttributes,
+  useState,
+} from 'react';
 import type { z } from 'zod';
 import { ApiError } from '../api.ts';
 import { messageFor, Notice, primaryButton } from './ui.tsx';
@@ -13,8 +19,7 @@ interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: string | undefined;
 }
 
-export function Field({ name, label, hint, error, ...input }: FieldProps) {
-  const id = `field-${name}`;
+export function Field({ name, label, hint, error, id = `field-${name}`, ...input }: FieldProps) {
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ');
   return (
     <div className="space-y-1.5">
@@ -67,7 +72,11 @@ export function Form<T extends z.ZodType>(props: FormProps<T>) {
   function showErrors(form: HTMLFormElement, next: Record<string, string>) {
     setErrors(next);
     const first = [...form.elements].find(
-      (e): e is HTMLInputElement => e instanceof HTMLInputElement && Boolean(next[e.name]),
+      (e): e is HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement =>
+        (e instanceof HTMLInputElement ||
+          e instanceof HTMLSelectElement ||
+          e instanceof HTMLTextAreaElement) &&
+        Boolean(next[e.name]),
     );
     const closed = first?.closest('details');
     if (closed) closed.open = true;
@@ -118,5 +127,39 @@ export function Form<T extends z.ZodType>(props: FormProps<T>) {
         {state === 'busy' ? busyLabel : submitLabel}
       </button>
     </form>
+  );
+}
+
+/** A longer text box, with the same look and errors as Field. */
+export function TextArea({
+  name,
+  label,
+  error,
+  ...input
+}: { name: string; label: string; error?: string | undefined } & Omit<
+  TextareaHTMLAttributes<HTMLTextAreaElement>,
+  'name'
+>) {
+  const id = `field-${name}`;
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block font-semibold">
+        {label}
+      </label>
+      <textarea
+        id={id}
+        name={name}
+        rows={3}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className={`${controlClass} py-2`}
+        {...input}
+      />
+      {error && (
+        <p id={`${id}-error`} className="text-sm font-medium text-bad">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

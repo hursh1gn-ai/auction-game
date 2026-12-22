@@ -1,5 +1,5 @@
 import { type ErrorCode, errorResponseSchema, type Me, meSchema } from '@auction/shared';
-import { queryOptions } from '@tanstack/react-query';
+import { type Query, queryOptions } from '@tanstack/react-query';
 import type { z } from 'zod';
 
 export class ApiError extends Error {
@@ -67,3 +67,7 @@ export const meQuery = queryOptions({
   },
   staleTime: 60_000,
 });
+
+/** Everything cached for the signed-in person, apart from the check of who that is. */
+export const isPersonal = ({ queryKey }: Pick<Query, 'queryKey'>) =>
+  queryKey.length > 1 || queryKey[0] !== meQuery.queryKey[0];

@@ -95,6 +95,13 @@ export function ProfilePage() {
       <section className="panel space-y-3 p-5 sm:p-6">
         <h2 className="text-3xl">History</h2>
         <ul className="space-y-1">
+          {me.role !== 'PLAYER' && (
+            <li>
+              <Link to="/admin" className={`${textLink} inline-flex min-h-11 items-center`}>
+                Staff tools
+              </Link>
+            </li>
+          )}
           <li>
             <Link to="/matches" className={`${textLink} inline-flex min-h-11 items-center`}>
               Your matches

@@ -10,13 +10,16 @@ import { createAuth } from './auth.ts';
 import type { Config } from './config.ts';
 import { AppError } from './errors.ts';
 import type { Mailer } from './mailer.ts';
+import { registerAdminRoutes } from './routes/admin.ts';
 import { registerAuthRoutes } from './routes/auth.ts';
 import { registerCatalogueRoutes } from './routes/catalogue.ts';
 import { registerMeRoutes } from './routes/me.ts';
 import { registerRoomRoutes } from './routes/rooms.ts';
+import { registerSocialRoutes } from './routes/social.ts';
+import { createChat } from './rooms/chat.ts';
 import { createLive } from './rooms/live.ts';
 import { createRoomService } from './rooms/service.ts';
-import { createRequireUser } from './session.ts';
+import { createRequireSession, type RequireUser } from './session.ts';
 
 const defaultWebRoot = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
@@ -108,13 +111,18 @@ export async function buildApp({
   });
 
   const auth = createAuth({ config, database, mailer, log: app.log });
-  const requireUser = createRequireUser(auth);
-  const live = createLive({ server: app.server, origin, auth, log: app.log });
+  const requireSession = createRequireSession(auth);
+  const requireUser: RequireUser = async (request, reply) =>
+    (await requireSession(request, reply)).userId;
+  const chat = createChat(database);
+  const live = createLive({ server: app.server, origin, auth, chat, log: app.log });
   const rooms = createRoomService(database, live.publish);
   registerAuthRoutes(app, auth, live);
   registerMeRoutes(app, database, requireUser);
   registerCatalogueRoutes(app, database, requireUser);
   registerRoomRoutes(app, rooms, requireUser);
+  registerSocialRoutes(app, database, chat, requireUser);
+  registerAdminRoutes(app, database, rooms, live, requireSession);
   const stopLive = live.start(rooms);
   app.addHook('preClose', stopLive);
 

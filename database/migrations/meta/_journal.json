@@ -43,6 +43,20 @@
       "when": 1797931531531,
       "tag": "0005_rematches",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797932084337,
+      "tag": "0006_moderation",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797932085011,
+      "tag": "0007_permanent_audit_log",
+      "breakpoints": true
     }
   ]
 }
