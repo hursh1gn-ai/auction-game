@@ -16,7 +16,11 @@ export type Config = z.infer<typeof configSchema>;
 
 /** Throws an error that names each bad variable but never repeats its value. */
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
-  const result = configSchema.safeParse(env);
+  // Render names the public address itself, before anyone can know it.
+  const result = configSchema.safeParse({
+    ...env,
+    APP_URL: env['APP_URL'] ?? env['RENDER_EXTERNAL_URL'],
+  });
   if (result.success) {
     const config = result.data;
     if (config.NODE_ENV === 'production' && !config.APP_URL.startsWith('https://')) {

@@ -1,0 +1,22 @@
+# Free test hosting on Render, with the database on Neon. See docs/operations.md.
+services:
+  - type: web
+    name: auction-game
+    runtime: node
+    plan: free
+    # Must be next to the database, because every bid asks it several questions. Cannot be changed later.
+    region: ohio
+    # Free plans have no separate migration step. A failed migration stops the new version here.
+    buildCommand: npx --yes pnpm@10.28.0 install --frozen-lockfile --prod=false && npx --yes pnpm@10.28.0 run build && node database/src/migrate.ts && node database/src/seed.ts --if-empty
+    startCommand: node apps/server/src/index.ts
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: HOST
+        value: 0.0.0.0
+      # Render does not document this number. Check it after the first deployment.
+      - key: TRUSTED_PROXY_HOPS
+        value: '3'

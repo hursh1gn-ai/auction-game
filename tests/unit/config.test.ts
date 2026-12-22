@@ -28,6 +28,14 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...env, APP_URL: 'https://game.example' }).NODE_ENV).toBe('production');
   });
 
+  it("uses the host's own address unless one is set", () => {
+    const env = { DATABASE_URL, AUTH_SECRET, RENDER_EXTERNAL_URL: 'https://a.onrender.com' };
+    expect(loadConfig(env).APP_URL).toBe('https://a.onrender.com');
+    expect(loadConfig({ ...env, APP_URL: 'https://game.example' }).APP_URL).toBe(
+      'https://game.example',
+    );
+  });
+
   it('refuses a short secret, and the example secret in production', () => {
     expect(() => loadConfig({ DATABASE_URL, AUTH_SECRET: 'short' })).toThrow(
       'AUTH_SECRET is invalid',

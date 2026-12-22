@@ -16,9 +16,32 @@ migration that has run anywhere else. The server does not migrate on startup; ru
 
 `pnpm db:seed` adds demo data and refuses to run when `NODE_ENV` is `production`.
 
-## Deploying
+## Free test version
 
-No host is chosen, and nothing has been deployed. The steps on any Node.js host are:
+`render.yaml` sets up the game on [Render](https://render.com/docs/free), with its database on
+[Neon](https://neon.com/docs/introduction/plans). Checked on 22 December 2026: neither needs a card. Render's own free
+database is not used, because it is deleted after 30 days.
+
+1. Make a Neon project in **AWS US East 2 (Ohio)** and copy its connection string, with connection pooling off.
+2. In Render, choose **New > Blueprint**, pick this repository, and paste the connection string as `DATABASE_URL`.
+
+For friends in Europe or Asia, choose Frankfurt or Singapore in both places, and change `region` in `render.yaml` first.
+
+What the free plans mean for players:
+
+- The game sleeps after 15 minutes with nobody connected. The next visitor waits about a minute.
+- Render may restart it at any time. A running auction carries on by itself.
+- It stops for the rest of the month after 750 hours on Render, or 100 compute hours or 5 GB of traffic on Neon.
+- Password reset does not work, because no email service is connected.
+
+After the first deployment, check in Render's log that `remoteAddress` shows your own public address, also when a request
+carries a made-up `X-Forwarded-For` header. If not, correct `TRUSTED_PROXY_HOPS`.
+
+To make an admin, run `pnpm staff:set-role` on your computer with `DATABASE_URL` set to the Neon address.
+
+## Deploying elsewhere
+
+The steps on any Node.js host are:
 
 1. Create a PostgreSQL 16 database for that environment alone, and set the variables from the README on the host.
 2. Back up the database.
