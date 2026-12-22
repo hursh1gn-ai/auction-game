@@ -1,40 +1,5 @@
-import { type Browser, expect, type Page, test } from '@playwright/test';
-import { expectGoodPage, signUp } from './helpers.ts';
-
-/** A separate browser with its own cookies, like another person's device. */
-async function newPlayer(browser: Browser) {
-  const page = await (await browser.newContext()).newPage();
-  return { page, ...(await signUp(page)) };
-}
-
-async function createRoom(page: Page, name: string, visibility: 'Private' | 'Public' = 'Private') {
-  await page.goto('/rooms/new');
-  await page.getByLabel('Room name').fill(name);
-  await page.getByRole('radio', { name: visibility }).check();
-  await page.getByRole('button', { name: 'Create room' }).click();
-  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
-  const code = await page.getByText(/^[2-9A-Z]{4}-[2-9A-Z]{4}$/).textContent();
-  return code ?? '';
-}
-/** Lets a test cut the live connection to the real server, and refuse new ones until restored. */
-async function controlLiveConnection(page: Page) {
-  let blocked = false;
-  const open: { close: () => Promise<void> }[] = [];
-  await page.routeWebSocket(/live-socket/, (socket) => {
-    if (blocked) return void socket.close();
-    const server = socket.connectToServer();
-    open.push({ close: async () => void (await Promise.all([socket.close(), server.close()])) });
-  });
-  return {
-    cut: async () => {
-      blocked = true;
-      await Promise.all(open.splice(0).map((connection) => connection.close()));
-    },
-    restore: () => {
-      blocked = false;
-    },
-  };
-}
+import { expect, type Page, test } from '@playwright/test';
+import { controlLiveConnection, createRoom, expectGoodPage, newPlayer, signUp } from './helpers.ts';
 
 const player = (page: Page, username: string) =>
   page.getByRole('listitem').filter({ hasText: `@${username}` });

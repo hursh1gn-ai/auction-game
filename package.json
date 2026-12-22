@@ -26,6 +26,7 @@
     "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test:unit"
   },
   "devDependencies": {
+    "@auction/core": "workspace:*",
     "@auction/database": "workspace:*",
     "@auction/server": "workspace:*",
     "@auction/shared": "workspace:*",

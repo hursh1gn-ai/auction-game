@@ -39,7 +39,7 @@ The owner approved the build plan, with this stack and these rules, on 22 Decemb
 
 | Decision                                                                                                               | Reason                                                                                                                          |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Rooms change through the HTTP API; the live connection only delivers state                                             | One place checks identity, input and permission                                                                                 |
+| Rooms change through the HTTP API; the live connection delivers state, and takes bids since M5                         | One place checks identity, input and permission                                                                                 |
 | Every event carries the whole room and its sequence number                                                             | A client that missed events is correct again after the next one. Rooms hold at most 10 people, so this stays small              |
 | Live connections use WebSocket only                                                                                    | Browsers name the page behind a WebSocket, which lets the server refuse other sites. Networks that block WebSockets cannot play |
 | One open room per person                                                                                               | Prevents a player from holding seats in several matches. The database enforces it                                               |
@@ -50,6 +50,23 @@ The owner approved the build plan, with this stack and these rules, on 22 Decemb
 | Settings lock during the ready check                                                                                   | Same reason                                                                                                                     |
 | A removed player cannot rejoin that room                                                                               | Otherwise removal means nothing                                                                                                 |
 | The host is ready by starting                                                                                          | They need no extra step                                                                                                         |
+
+### Added in M4 and M5
+
+| Decision                                                                    | Reason                                                                    |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Bids travel over the live connection                                        | It is the fastest path, and the answer returns the same way               |
+| A bid counts from the moment it reaches the server                          | Waiting behind other bids should not make it late                         |
+| The leader cannot raise their own bid                                       | It could only cost them more                                              |
+| 4 seconds between items                                                     | Time to see who won. The specification gives no length                    |
+| Everyone sees everyone's remaining credits                                  | They can be worked out from the public bids anyway                        |
+| Items nobody could afford at the starting budget are not chosen             | They could never sell                                                     |
+| Someone who leaves a match cannot return, and their bid stands              | Otherwise leaving would be a way to take a bid back                       |
+| An absent player keeps their seat until the match ends                      | A lost connection should not cost anyone the game                         |
+| A match everyone has left for 10 minutes ends, and the open bid is released | Finished sales stand                                                      |
+| Resuming gives at least 5 seconds                                           | Nobody should lose an item because play resumed with an instant left      |
+| At most 15 bids per person every 5 seconds                                  | Far more than a person needs, and it limits scripts                       |
+| The results name no winner                                                  | Scoring is not decided. They list what each player bought, spent and kept |
 
 ## Open
 

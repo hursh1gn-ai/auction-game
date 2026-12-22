@@ -28,38 +28,38 @@ milestone shown.
 
 ## MVP acceptance criteria (specification, section 20)
 
-| #   | Criterion                                                    | Milestone                                   |
-| --- | ------------------------------------------------------------ | ------------------------------------------- |
-| 1   | Register, sign in and reach the dashboard                    | Done, `tests/e2e/accounts.spec.ts`          |
-| 2   | Create a private room with a unique code                     | Done, `tests/integration/rooms.test.ts`     |
-| 3   | A second user joins and sees the same lobby                  | Done, `tests/e2e/rooms.spec.ts`             |
-| 4   | Host sets budget, timer, increment and catalogue             | Done, `tests/e2e/rooms.spec.ts`             |
-| 5   | Cannot start below the minimum players                       | M4. The lobby already shows what is missing |
-| 6   | Everyone gets the same item and deadline                     | M4, M5                                      |
-| 7   | A valid bid is accepted once and sent to the room            | M4, M5                                      |
-| 8   | Invalid, late, low or unaffordable bids are rejected clearly | M4                                          |
-| 9   | Simultaneous bids cannot corrupt the leader or a balance     | M4                                          |
-| 10  | Late bids extend the deadline only as configured             | M4                                          |
-| 11  | The highest bidder wins and is charged exactly once          | M4                                          |
-| 12  | An unsold item charges nobody                                | M4                                          |
-| 13  | Reconnecting restores the current state                      | M5                                          |
-| 14  | Results match the database                                   | M6                                          |
-| 15  | Users cannot read another user's ledger                      | M6                                          |
-| 16  | Admin actions are permission-checked and logged              | M7                                          |
+| #   | Criterion                                                    | Milestone                                                                            |
+| --- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| 1   | Register, sign in and reach the dashboard                    | Done, `tests/e2e/accounts.spec.ts`                                                   |
+| 2   | Create a private room with a unique code                     | Done, `tests/integration/rooms.test.ts`                                              |
+| 3   | A second user joins and sees the same lobby                  | Done, `tests/e2e/rooms.spec.ts`                                                      |
+| 4   | Host sets budget, timer, increment and catalogue             | Done, `tests/e2e/rooms.spec.ts`                                                      |
+| 5   | Cannot start below the minimum players                       | Done, `tests/integration/match.test.ts`                                              |
+| 6   | Everyone gets the same item and deadline                     | Done, `tests/e2e/match.spec.ts`                                                      |
+| 7   | A valid bid is accepted once and sent to the room            | Done, `tests/integration/match.test.ts`, `tests/e2e/match.spec.ts`                   |
+| 8   | Invalid, late, low or unaffordable bids are rejected clearly | Done, `tests/integration/match.test.ts`, `tests/unit/auction-core.test.ts`           |
+| 9   | Simultaneous bids cannot corrupt the leader or a balance     | Done, `tests/integration/match.test.ts`                                              |
+| 10  | Late bids extend the deadline only as configured             | Done, `tests/integration/match.test.ts`, `tests/unit/auction-core.test.ts`           |
+| 11  | The highest bidder wins and is charged exactly once          | Done, `tests/integration/match.test.ts`                                              |
+| 12  | An unsold item charges nobody                                | Done, `tests/integration/match.test.ts`                                              |
+| 13  | Reconnecting restores the current state                      | Done, `tests/e2e/match.spec.ts`, and a server killed during an item, checked by hand |
+| 14  | Results match the database                                   | Done, `tests/integration/match.test.ts`                                              |
+| 15  | Users cannot read another user's ledger                      | No route returns ledger entries yet. Your own, in M6                                 |
+| 16  | Admin actions are permission-checked and logged              | M7                                                                                   |
 
 ## Other required work
 
-| Requirement                                                                       | Milestone                  |
-| --------------------------------------------------------------------------------- | -------------------------- |
-| Responsive screens, visible focus, labels, reduced motion                         | M1, M8                     |
-| Item copies frozen when a match starts                                            | M4                         |
-| Read-only spectators                                                              | M5                         |
-| Append-only ledger with idempotency keys                                          | M4                         |
-| Pause, resume, skip, cancel and early end                                         | M4                         |
-| Active matches recovered after a server restart                                   | M5                         |
-| Match history, purchases, unsold items, rematch                                   | M6                         |
-| Rate limits on bids                                                               | M4                         |
-| Sound, notification and privacy settings, blocked users, data export and deletion | With their features, by M8 |
-| Security review, 50-room load test, tested backups                                | M8                         |
+| Requirement                                                                       | Milestone                                                 |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Responsive screens, visible focus, labels, reduced motion                         | M1, M8                                                    |
+| Item copies frozen when a match starts                                            | Done, `tests/integration/match.test.ts`                   |
+| Read-only spectators                                                              | M7                                                        |
+| Append-only ledger with idempotency keys                                          | Done, `tests/integration/match.test.ts`                   |
+| Pause, resume, skip, cancel and early end                                         | Done, `tests/integration/match.test.ts`                   |
+| Active matches recovered after a server restart                                   | Done, `tests/integration/match.test.ts`                   |
+| Match history, purchases, unsold items, rematch                                   | Results after a match are done. History and rematch in M6 |
+| Rate limits on bids                                                               | Done, `tests/integration/match.test.ts`                   |
+| Sound, notification and privacy settings, blocked users, data export and deletion | With their features, by M8                                |
+| Security review, 50-room load test, tested backups                                | M8                                                        |
 
 Deferred until after M8: tournaments, computer bidders, blind and reverse auctions, draft mode, trading and voice chat.

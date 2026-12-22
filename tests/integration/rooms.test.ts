@@ -126,8 +126,14 @@ describe('creating and joining', () => {
 
   it('refuses a match that has started', async () => {
     const [host, late] = [await newPlayer(), await newPlayer()];
+    const friend = await newPlayer();
     const room = await newRoom(host);
-    await t.database.db.update(rooms).set({ status: 'IN_PROGRESS' }).where(eq(rooms.id, room.id));
+    await join(friend, room.joinCode);
+    await friend.send('POST', `/api/rooms/${room.id}/ready`, { ready: true });
+    await Promise.all([watch(host, room.id), watch(friend, room.id)]);
+    const refused = await friend.send('POST', `/api/rooms/${room.id}/start`);
+    expect(refused.body.error.code).toBe('HOST_ONLY');
+    expect((await host.send('POST', `/api/rooms/${room.id}/start`)).status).toBe(200);
     expect((await join(late, room.joinCode)).body.error.code).toBe('ROOM_STARTED');
   });
 
@@ -329,7 +335,7 @@ describe('live updates', () => {
 describe('grace periods', () => {
   // A separate service with its own clock, on the same database.
   const tidyAfter = (ms: number) =>
-    createRoomService(t.database, () => {}).tidyLobbies(new Date(Date.now() + ms));
+    createRoomService(t.database, () => {}).tidyRooms(new Date(Date.now() + ms));
   const setConnected = (userId: string) =>
     t.database.db
       .update(roomMembers)

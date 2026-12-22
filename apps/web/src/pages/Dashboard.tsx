@@ -62,9 +62,6 @@ export function DashboardPage() {
             </Link>
           </div>
         )}
-        <p className="text-sm text-muted">
-          You can gather players in a room now. Live bidding is still being built.
-        </p>
         <p>
           <Link to="/rules" className={textLink}>
             Read how to play
@@ -101,7 +98,8 @@ export function DashboardPage() {
       <section className="space-y-2">
         <h2 className="text-3xl">Recent matches</h2>
         <p className="text-muted">
-          You have not played a match. Finished matches will appear here.
+          A list of your past matches is not available yet. Results are shown when a match ends, and
+          stay at the room’s address.
         </p>
       </section>
     </div>

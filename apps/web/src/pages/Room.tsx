@@ -1,9 +1,12 @@
 import { type Participant, roomViewSchema, type RoomView, startBlockers } from '@auction/shared';
 import { useMutation } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api, post } from '../api.ts';
+import { AuctionRoom } from '../components/AuctionRoom.tsx';
 import { Avatar } from '../components/Avatar.tsx';
+import { ConfirmButton } from '../components/ConfirmButton.tsx';
+import { Results } from '../components/Results.tsx';
 import { RoomRules } from '../components/RoomRules.tsx';
 import { RoomSettingsForm } from '../components/RoomSettingsForm.tsx';
 import { ShareCode } from '../components/ShareCode.tsx';
@@ -129,7 +132,6 @@ function Lobby({
   const me = useMe();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
-  const closeDialog = useRef<HTMLDialogElement>(null);
   const isHost = room.hostUserId === me.id;
   const self = room.participants.find((p) => p.userId === me.id);
   const checking = room.status === 'READY_CHECK';
@@ -245,15 +247,12 @@ function Lobby({
               <button
                 type="button"
                 className={primaryButton}
-                disabled
-                aria-describedby="start-unavailable"
+                disabled={busy || blockers.length > 0}
+                onClick={() => change.mutate({ path: 'start', body: {} })}
               >
                 Start auction
               </button>
             </div>
-            <p id="start-unavailable" className="text-sm text-muted">
-              Starting is not available yet. Live bidding is the next part of the game to be built.
-            </p>
           </section>
         )}
         {failed && <Notice kind="bad">{messageFor(failed)}</Notice>}
@@ -294,32 +293,18 @@ function Lobby({
             Leave room
           </button>
           {isHost && (
-            <button
-              type="button"
-              className={secondaryButton}
+            <ConfirmButton
+              label="Close room"
+              title="Close this room?"
+              confirmLabel="Close room for everyone"
+              cancelLabel="Keep it open"
               disabled={busy}
-              onClick={() => closeDialog.current?.showModal()}
+              onConfirm={() => exit.mutate('close')}
             >
-              Close room
-            </button>
+              Everyone will be sent out, and the room code will stop working.
+            </ConfirmButton>
           )}
         </div>
-        <dialog
-          ref={closeDialog}
-          aria-labelledby="close-title"
-          className="panel m-auto max-w-sm space-y-4 p-6 text-text backdrop:bg-black/70"
-        >
-          <h2 id="close-title" className="text-3xl">
-            Close this room?
-          </h2>
-          <p>Everyone will be sent out, and the room code will stop working.</p>
-          <form method="dialog" className="flex flex-wrap gap-3">
-            <button className={primaryButton} onClick={() => exit.mutate('close')}>
-              Close room for everyone
-            </button>
-            <button className={secondaryButton}>Keep it open</button>
-          </form>
-        </dialog>
       </div>
     </div>
   );
@@ -332,7 +317,8 @@ export function RoomPage() {
 
 function OpenRoom({ roomId }: { roomId: string }) {
   const me = useMe();
-  const { room, connection, refusal, departure, receive, reconnect } = useRoom(roomId, me.id);
+  const { room, connection, refusal, departure, clockOffset, receive, reconnect, placeBid } =
+    useRoom(roomId, me.id);
 
   const ended = departure ? (departures[departure] ?? 'You are no longer in this room.') : refusal;
   if (ended) {
@@ -355,15 +341,30 @@ function OpenRoom({ roomId }: { roomId: string }) {
       </div>
     );
   }
+  const live = connection === 'live';
+  const finished = room.status === 'COMPLETED';
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageTitle tab={room.name}>
           <span className="break-words">{room.name}</span>
         </PageTitle>
-        <ConnectionStatus connection={connection} onRetry={reconnect} />
+        {!finished && <ConnectionStatus connection={connection} onRetry={reconnect} />}
       </div>
-      <Lobby room={room} live={connection === 'live'} receive={receive} />
+      {!room.match ? (
+        <Lobby room={room} live={live} receive={receive} />
+      ) : finished ? (
+        <Results matchId={room.match.id} />
+      ) : (
+        <AuctionRoom
+          room={room}
+          match={room.match}
+          live={live}
+          clockOffset={clockOffset}
+          receive={receive}
+          placeBid={placeBid}
+        />
+      )}
     </div>
   );
 }

@@ -2,7 +2,9 @@ import type { CatalogueItem } from '@auction/shared';
 import { useState } from 'react';
 import { GavelIcon } from './icons.tsx';
 
-export function ItemImage({ item, className = '' }: { item: CatalogueItem; className?: string }) {
+type Pictured = Pick<CatalogueItem, 'name' | 'imageUrl'>;
+
+export function ItemImage({ item, className = '' }: { item: Pictured; className?: string }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const shape = `aspect-[8/7] w-full bg-raised object-cover ${className}`;
   if (!item.imageUrl || item.imageUrl === failedUrl) {

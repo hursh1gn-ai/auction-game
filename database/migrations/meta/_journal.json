@@ -22,6 +22,20 @@
       "when": 1797929807519,
       "tag": "0002_rooms",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797930516723,
+      "tag": "0003_matches",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797930517916,
+      "tag": "0004_append_only",
+      "breakpoints": true
     }
   ]
 }

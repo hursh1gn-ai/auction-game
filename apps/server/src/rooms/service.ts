@@ -5,19 +5,40 @@ import {
   avatarKeySchema,
   JOIN_CODE_ALPHABET,
   JOIN_CODE_LENGTH,
-  type RoomEventType,
+  type BidReply,
+  type PlaceBid,
   type RoomPreview,
   type RoomSettings,
   type RoomView,
+  startBlockers,
 } from '@auction/shared';
-import { and, asc, count, desc, eq, inArray, isNull, lt, not, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lt, not, or, sql } from 'drizzle-orm';
 import { AppError } from '../errors.ts';
+import {
+  abandonMatch,
+  advanceMatch,
+  type Change,
+  countEligibleItems,
+  endMatch,
+  hasPlayed,
+  loadMatchView,
+  loadResults,
+  pauseMatch,
+  placeBid,
+  recoverMatch,
+  rejectBid,
+  resumeMatch,
+  type Room,
+  skipItem,
+  startMatch,
+  type Transaction,
+} from './match.ts';
 
-const { catalogueItems, categories, roomEvents, roomMembers, rooms, users } = schema;
-type Transaction = Parameters<Parameters<Database['db']['transaction']>[0]>[0];
-type Room = typeof rooms.$inferSelect;
+const { categories, roomEvents, roomMembers, rooms, users } = schema;
 
 const LOBBY = ['WAITING', 'READY_CHECK'] as const;
+const RUNNING = ['IN_PROGRESS', 'PAUSED'] as const;
+const isRunning = (room: Room) => room.status === 'IN_PROGRESS' || room.status === 'PAUSED';
 const inLobby = (room: Room) => room.status === 'WAITING' || room.status === 'READY_CHECK';
 
 /** How long a disconnected person keeps their place in a lobby. */
@@ -27,12 +48,8 @@ export const GRACE = {
   emptyRoomMs: 10 * 60_000,
 };
 
-export interface Change {
-  type: RoomEventType;
-  payload: Record<string, unknown>;
-}
-/** Called after a change is saved. */
-export type Publish = (room: RoomView, change: Change) => void;
+/** Called after changes are saved, with the state after the last of them. */
+export type Publish = (room: RoomView, changes: Change[]) => void;
 
 const notFound = () =>
   new AppError(404, 'ROOM_NOT_FOUND', 'That room does not exist, or it has closed.');
@@ -45,6 +62,12 @@ function createJoinCode() {
 function violates(error: unknown, constraint: string) {
   const cause = error instanceof Error ? error.cause : undefined;
   return cause instanceof Error && 'constraint' in cause && cause.constraint === constraint;
+}
+
+/** PostgreSQL gave up waiting for another change to the same room. */
+function isLockTimeout(error: unknown) {
+  const cause = error instanceof Error ? error.cause : undefined;
+  return cause instanceof Error && 'code' in cause && cause.code === '55P03';
 }
 
 export function createRoomService({ db }: Database, publish: Publish) {
@@ -94,34 +117,47 @@ export function createRoomService({ db }: Database, publish: Publish) {
         avatarKey: avatarKeySchema.catch('star').parse(avatarKey),
         connected: disconnectedAt === null,
       })),
+      match: await loadMatchView(tx, room),
     };
   }
 
   /**
    * Every change to a room goes through here. Locking the room's row puts changes in a single
-   * order, and the numbered event is saved in the same transaction as the change it describes.
-   * `apply` returns null when there is nothing to change.
+   * order, and the numbered events are saved in the same transaction as the change they describe.
+   * `apply` returns nothing when there is nothing to change.
    */
   async function change(
     roomId: string,
-    apply: (tx: Transaction, room: Room) => Promise<Change | null>,
+    apply: (tx: Transaction, room: Room) => Promise<Change | Change[] | null>,
   ): Promise<RoomView> {
-    const { view, applied } = await db.transaction(async (tx) => {
-      const [room] = await tx.select().from(rooms).where(eq(rooms.id, roomId)).for('update');
-      if (!room) throw notFound();
-      const applied = await apply(tx, room);
-      if (!applied) return { view: await toView(tx, room), applied };
-      const [updated] = await tx
-        .update(rooms)
-        .set({ eventSequence: room.eventSequence + 1, updatedAt: sql`now()` })
-        .where(eq(rooms.id, roomId))
-        .returning();
-      if (!updated) throw notFound();
-      await tx.insert(roomEvents).values({ roomId, sequence: updated.eventSequence, ...applied });
-      return { view: await toView(tx, updated), applied };
-    });
-    if (applied) publish(view, applied);
-    return view;
+    try {
+      const { view, changes } = await db.transaction(async (tx) => {
+        await tx.execute(sql`set local lock_timeout = '3s'`);
+        const [room] = await tx.select().from(rooms).where(eq(rooms.id, roomId)).for('update');
+        if (!room) throw notFound();
+        const changes = [(await apply(tx, room)) ?? []].flat();
+        if (changes.length === 0) return { view: await toView(tx, room), changes };
+        const [updated] = await tx
+          .update(rooms)
+          .set({ eventSequence: room.eventSequence + changes.length, updatedAt: sql`now()` })
+          .where(eq(rooms.id, roomId))
+          .returning();
+        if (!updated) throw notFound();
+        await tx.insert(roomEvents).values(
+          changes.map((event, index) => ({
+            roomId,
+            sequence: room.eventSequence + index + 1,
+            ...event,
+          })),
+        );
+        return { view: await toView(tx, updated), changes };
+      });
+      if (changes.length > 0) publish(view, changes);
+      return view;
+    } catch (error) {
+      if (!isLockTimeout(error)) throw error;
+      throw new AppError(503, 'SERVER_BUSY', 'The server is busy. Please try again.');
+    }
   }
 
   async function requireSeat(tx: Transaction, room: Room, userId: string) {
@@ -145,20 +181,10 @@ export function createRoomService({ db }: Database, publish: Publish) {
   }
 
   async function checkSelection(tx: Transaction, { config }: RoomSettings) {
-    const { categorySlug, itemCount } = config;
-    const [found] = await tx
-      .select({ available: count() })
-      .from(catalogueItems)
-      .innerJoin(categories, eq(catalogueItems.categoryId, categories.id))
-      .where(
-        and(
-          eq(catalogueItems.status, 'PUBLISHED'),
-          categorySlug ? eq(categories.slug, categorySlug) : undefined,
-        ),
-      );
-    const available = found?.available ?? 0;
+    const { itemCount } = config;
+    const available = await countEligibleItems(tx, config);
     if (itemCount > available) {
-      const message = `Only ${available} ${available === 1 ? 'item is' : 'items are'} available. Choose fewer, or another category.`;
+      const message = `Only ${available} ${available === 1 ? 'item fits' : 'items fit'} this category and budget.`;
       throw new AppError(400, 'INVALID_INPUT', message, { 'config.itemCount': message });
     }
   }
@@ -293,12 +319,14 @@ export function createRoomService({ db }: Database, publish: Publish) {
       }
     },
 
-    /** For people with a seat in the room only. */
+    /** For people with a seat in the room, and for players once their match is over. */
     view: (roomId: string, userId: string) =>
       db.transaction(async (tx) => {
         const [room] = await tx.select().from(rooms).where(eq(rooms.id, roomId)).for('share');
         if (!room) throw notFound();
-        await requireSeat(tx, room, userId);
+        // After a match, everyone who played may look back at it.
+        const finished = room.status === 'COMPLETED' && (await hasPlayed(tx, roomId, userId));
+        if (!finished) await requireSeat(tx, room, userId);
         return toView(tx, room);
       }),
 
@@ -414,17 +442,19 @@ export function createRoomService({ db }: Database, publish: Publish) {
     leave: (roomId: string, userId: string) =>
       change(roomId, async (tx, room) => {
         const seat = await requireSeat(tx, room, userId);
-        requireLobby(room);
         if (room.hostUserId === userId) {
           const next = await nextHost(tx, room);
-          if (!next) return closeRoom(tx, room, 'everyone_left');
-          await giveHost(tx, room, next.userId);
+          if (next) await giveHost(tx, room, next.userId);
+          else if (inLobby(room)) return closeRoom(tx, room, 'everyone_left');
         }
         await tx
           .update(roomMembers)
           .set({ active: false, leftAt: sql`now()` })
           .where(eq(roomMembers.id, seat.id));
-        return { type: 'participant_left', payload: { userId, reason: 'left' } };
+        const left: Change = { type: 'participant_left', payload: { userId, reason: 'left' } };
+        // A bid they already made still counts, unless nobody remains to play against.
+        const empty = isRunning(room) && (await seats(tx, room.id)).length === 0;
+        return empty ? [left, ...(await abandonMatch(tx, room, Date.now()))] : left;
       }),
 
     close: (roomId: string, userId: string) =>
@@ -433,6 +463,77 @@ export function createRoomService({ db }: Database, publish: Publish) {
         requireLobby(room);
         return closeRoom(tx, room, 'closed_by_host');
       }),
+
+    start: (roomId: string, userId: string) =>
+      change(roomId, async (tx, room) => {
+        await requireHost(tx, room, userId);
+        requireLobby(room);
+        const [blocker] = startBlockers(await toView(tx, room));
+        if (blocker) throw new AppError(409, 'NOT_READY', blocker);
+        const playerIds = (await seats(tx, roomId)).map((seat) => seat.userId);
+        return startMatch(tx, room, playerIds, Date.now());
+      }),
+
+    /** `receivedAt` is when the server first saw the request, before any waiting. */
+    async placeBid(userId: string, request: PlaceBid, receivedAt: number): Promise<BidReply> {
+      let reply = rejectBid('SERVER_BUSY');
+      try {
+        await change(request.roomId, async (tx, room) => {
+          const result = await placeBid(tx, room, userId, request, receivedAt);
+          reply = result.reply;
+          return result.changes;
+        });
+        return reply;
+      } catch (error) {
+        if (error instanceof AppError) {
+          return rejectBid(error.code === 'ROOM_NOT_FOUND' ? 'NOT_IN_ROOM' : 'SERVER_BUSY');
+        }
+        // The same request ID arrived for two rooms at once.
+        if (violates(error, 'bids_user_request_unique')) return rejectBid('DUPLICATE_REQUEST');
+        throw error;
+      }
+    },
+
+    setPaused: (roomId: string, userId: string, paused: boolean) =>
+      change(roomId, async (tx, room) => {
+        await requireHost(tx, room, userId);
+        return (paused ? pauseMatch : resumeMatch)(tx, room, userId, Date.now());
+      }),
+
+    /** The item is named so that a late click cannot skip the one after it. */
+    skip: (roomId: string, userId: string, matchItemId: string) =>
+      change(roomId, async (tx, room) => {
+        await requireHost(tx, room, userId);
+        return skipItem(tx, room, matchItemId, Date.now());
+      }),
+
+    end: (roomId: string, userId: string) =>
+      change(roomId, async (tx, room) => {
+        await requireHost(tx, room, userId);
+        return endMatch(tx, room, userId, Date.now());
+      }),
+
+    advance: (roomId: string, now?: number) =>
+      change(roomId, (tx, room) => advanceMatch(tx, room, now ?? Date.now())),
+
+    recover: (roomId: string, now?: number) =>
+      change(roomId, (tx, room) => recoverMatch(tx, room, now ?? Date.now())),
+
+    async listRunning() {
+      const running = await db
+        .select({ id: rooms.id })
+        .from(rooms)
+        .where(eq(rooms.status, 'IN_PROGRESS'));
+      return running.map(({ id }) => id);
+    },
+
+    async results(matchId: string, userId: string) {
+      const results = await db.transaction((tx) => loadResults(tx, matchId, userId));
+      if (!results) {
+        throw new AppError(404, 'NOT_FOUND', 'Those results do not exist, or are not yours.');
+      }
+      return results;
+    },
 
     /** `isConnected` is read while the room is locked, so quick reconnects end in the right state. */
     syncPresence: (roomId: string, userId: string, isConnected: () => boolean) =>
@@ -456,7 +557,7 @@ export function createRoomService({ db }: Database, publish: Publish) {
     },
 
     /** Applies the grace periods. Each change re-checks its reason once the room is locked. */
-    async tidyLobbies(now = new Date()) {
+    async tidyRooms(now = new Date()) {
       const before = (ms: number) => new Date(now.getTime() - ms);
       const goneSince = (seat: { disconnectedAt: Date | null }, ms: number) =>
         seat.disconnectedAt !== null && seat.disconnectedAt < before(ms);
@@ -466,7 +567,7 @@ export function createRoomService({ db }: Database, publish: Publish) {
         .innerJoin(roomMembers, eq(roomMembers.roomId, rooms.id))
         .where(
           and(
-            inArray(rooms.status, [...LOBBY]),
+            inArray(rooms.status, [...LOBBY, ...RUNNING]),
             eq(roomMembers.active, true),
             or(
               and(
@@ -482,10 +583,12 @@ export function createRoomService({ db }: Database, publish: Publish) {
         );
       for (const { id } of candidates) {
         await change(id, async (tx, room) => {
-          if (!inLobby(room)) return null;
+          if (!inLobby(room) && !isRunning(room)) return null;
           const all = await seats(tx, id);
           if (all.every((s) => goneSince(s, GRACE.emptyRoomMs))) {
-            return closeRoom(tx, room, 'abandoned');
+            return isRunning(room)
+              ? abandonMatch(tx, room, now.getTime())
+              : closeRoom(tx, room, 'abandoned');
           }
           const host = all.find((s) => s.userId === room.hostUserId);
           const next = all.find((s) => s.userId !== room.hostUserId && !s.disconnectedAt);
@@ -493,7 +596,10 @@ export function createRoomService({ db }: Database, publish: Publish) {
             await giveHost(tx, room, next.userId);
             return { type: 'host_changed', payload: { userId: next.userId, reason: 'host_away' } };
           }
-          const gone = all.find((s) => s !== host && goneSince(s, GRACE.seatMs));
+          // During a match, absent players keep their seat until the end.
+          const gone = inLobby(room)
+            ? all.find((s) => s !== host && goneSince(s, GRACE.seatMs))
+            : undefined;
           if (!gone) return null;
           // One person per pass. The next pass handles anyone else.
           await tx

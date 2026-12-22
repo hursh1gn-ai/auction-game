@@ -226,3 +226,159 @@ export const roomEvents = pgTable(
   },
   (t) => [unique('room_events_room_sequence_unique').on(t.roomId, t.sequence)],
 );
+
+export const matches = pgTable('matches', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  /** The room holds the status. A rematch opens a new room, so each room has at most one match. */
+  roomId: uuid('room_id')
+    .notNull()
+    .unique()
+    .references(() => rooms.id),
+  config: jsonb('config').$type<Record<string, unknown>>().notNull(),
+  /** Set between items. */
+  nextItemAt: timestamp('next_item_at', { withTimezone: true }),
+  /** Set while paused: how long the open item, or the break between items, had left. */
+  pausedRemainingMs: integer('paused_remaining_ms'),
+  /** The host asked to finish after the current item. */
+  ending: boolean('ending').notNull().default(false),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
+});
+
+export const matchItemStatus = pgEnum('match_item_status', [
+  'SELECTED_FOR_MATCH',
+  'IN_AUCTION',
+  'SOLD',
+  'UNSOLD',
+]);
+
+export const matchItems = pgTable(
+  'match_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    matchId: uuid('match_id')
+      .notNull()
+      .references(() => matches.id),
+    catalogueItemId: uuid('catalogue_item_id')
+      .notNull()
+      .references(() => catalogueItems.id),
+    /** A copy, so later catalogue edits cannot change this match. */
+    snapshot: jsonb('snapshot').$type<Record<string, unknown>>().notNull(),
+    startingPrice: bigint('starting_price', { mode: 'number' }).notNull(),
+    sequenceNumber: integer('sequence_number').notNull(),
+    status: matchItemStatus('status').notNull().default('SELECTED_FOR_MATCH'),
+    deadlineAt: timestamp('deadline_at', { withTimezone: true }),
+    extendedMs: integer('extended_ms').notNull().default(0),
+    openedAt: timestamp('opened_at', { withTimezone: true }),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    soldPrice: bigint('sold_price', { mode: 'number' }),
+  },
+  (t) => [
+    unique('match_items_match_sequence_unique').on(t.matchId, t.sequenceNumber),
+    uniqueIndex('match_items_one_open')
+      .on(t.matchId)
+      .where(sql`${t.status} = 'IN_AUCTION'`),
+    check('match_items_price_positive', sql`${t.startingPrice} > 0`),
+    check('match_items_sold_has_price', sql`(${t.status} = 'SOLD') = (${t.soldPrice} is not null)`),
+  ],
+);
+
+/** Accepted bids only. Rows are never changed or removed; a database trigger enforces it. */
+export const bids = pgTable(
+  'bids',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    matchItemId: uuid('match_item_id')
+      .notNull()
+      .references(() => matchItems.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    amount: bigint('amount', { mode: 'number' }).notNull(),
+    sequenceNumber: integer('sequence_number').notNull(),
+    clientRequestId: uuid('client_request_id').notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    unique('bids_item_sequence_unique').on(t.matchItemId, t.sequenceNumber),
+    unique('bids_user_request_unique').on(t.userId, t.clientRequestId),
+    check('bids_amount_positive', sql`${t.amount} > 0`),
+  ],
+);
+
+export const wallets = pgTable(
+  'wallets',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    matchId: uuid('match_id')
+      .notNull()
+      .references(() => matches.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    startingBudget: bigint('starting_budget', { mode: 'number' }).notNull(),
+    completedSpend: bigint('completed_spend', { mode: 'number' }).notNull().default(0),
+    reservedAmount: bigint('reserved_amount', { mode: 'number' }).notNull().default(0),
+  },
+  (t) => [
+    unique('wallets_match_user_unique').on(t.matchId, t.userId),
+    index('wallets_user_id_idx').on(t.userId),
+    check(
+      'wallets_never_overdrawn',
+      sql`${t.completedSpend} >= 0 and ${t.reservedAmount} >= 0 and ${t.completedSpend} + ${t.reservedAmount} <= ${t.startingBudget}`,
+    ),
+  ],
+);
+
+export const ledgerType = pgEnum('ledger_type', [
+  'MATCH_BUDGET_GRANT',
+  'BID_RESERVATION',
+  'BID_RESERVATION_RELEASE',
+  'ITEM_PURCHASE',
+  'MATCH_ADJUSTMENT',
+  'MATCH_REFUND',
+]);
+
+/** Every change to a wallet. Rows are never changed or removed; a database trigger enforces it. */
+export const ledgerEntries = pgTable(
+  'ledger_entries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    walletId: uuid('wallet_id')
+      .notNull()
+      .references(() => wallets.id),
+    type: ledgerType('type').notNull(),
+    /** Always positive. The type says whether it adds to or takes from the available credits. */
+    amount: bigint('amount', { mode: 'number' }).notNull(),
+    matchItemId: uuid('match_item_id').references(() => matchItems.id),
+    /** Names the one event this entry records, so it can never be written twice. */
+    idempotencyKey: text('idempotency_key').notNull().unique(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+  },
+  (t) => [
+    index('ledger_entries_wallet_created_idx').on(t.walletId, t.createdAt),
+    check('ledger_entries_amount_positive', sql`${t.amount} > 0`),
+  ],
+);
+
+export const ownerships = pgTable(
+  'ownerships',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    matchId: uuid('match_id')
+      .notNull()
+      .references(() => matches.id),
+    matchItemId: uuid('match_item_id')
+      .notNull()
+      .unique()
+      .references(() => matchItems.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    purchasePrice: bigint('purchase_price', { mode: 'number' }).notNull(),
+    acquiredAt: timestamp('acquired_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('ownerships_match_user_idx').on(t.matchId, t.userId)],
+);

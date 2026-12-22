@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { avatarKeySchema } from './account.ts';
 import { auctionConfigSchema } from './auction-config.ts';
+import { matchViewSchema } from './match.ts';
 
 /** No 0, O, 1, I or L, which are easily confused when read aloud or copied by hand. */
 export const JOIN_CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
@@ -65,6 +66,8 @@ export const roomViewSchema = z.object({
   categoryName: z.string().nullable(),
   /** In the order they joined. */
   participants: z.array(participantSchema),
+  /** Null until the auction starts. */
+  match: matchViewSchema.nullable(),
 });
 export type RoomView = z.infer<typeof roomViewSchema>;
 
@@ -95,6 +98,16 @@ export const roomEventTypes = [
   'ready_check_started',
   'ready_check_cancelled',
   'room_closed',
+  'auction_started',
+  'item_opened',
+  'bid_accepted',
+  'timer_extended',
+  'item_sold',
+  'item_unsold',
+  'auction_paused',
+  'auction_resumed',
+  'auction_ending',
+  'auction_completed',
 ] as const;
 export type RoomEventType = (typeof roomEventTypes)[number];
 

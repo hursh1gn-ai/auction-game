@@ -3,8 +3,8 @@
 A real-time multiplayer auction game played with fictional credits. The server is the auctioneer: it decides
 every bid, timer, budget and result, and the browser only shows state and sends commands.
 
-**Current milestone: M3, rooms and the lobby.** People can create public or private rooms, join by code or link, and share a
-live lobby with ready states, settings and host controls. Bidding does not exist yet. See
+**Current milestone: M5, live bidding.** People can gather in a room, play a whole auction together, and see who bought
+what. The host can pause, skip and end. A list of past matches, spectators, chat and admin tools do not exist yet. See
 [the checklist](docs/requirements-checklist.md).
 
 ## Run it
@@ -35,7 +35,8 @@ To use your own PostgreSQL 16 instead of Docker, skip `pnpm db:up` and set `DATA
 ### Try it as two players
 
 One browser holds one account. Open a second browser, or a private window, and create a second account there. Create a
-room in the first, copy the invite link, and open it in the second.
+room in the first, copy the invite link, and open it in the second. Mark the second player ready, then start the auction in
+the first.
 
 ## Commands
 
@@ -69,6 +70,7 @@ The integration tests need a database user that may create databases. The Docker
 
 - `apps/web`: React app
 - `apps/server`: Fastify server
+- `packages/auction-core`: the auction rules, with no network, database or clock
 - `packages/shared`: data shapes and validation used by both
 - `database`: tables, migrations and demo data
 - `tests`: unit, integration and browser tests
@@ -78,9 +80,9 @@ The integration tests need a database user that may create databases. The Docker
 ## Known limits
 
 - No email service is connected. In production, password reset answers that it is not available.
-- Run one server process only. Presence and rate limits are kept in its memory.
+- Run one server process only. Presence, match timers and rate limits are kept in its memory.
 - Email addresses are not verified, so an account can be created with someone else's address.
 - The CI workflow has not run yet, because the code is not on GitHub.
 - `pnpm db:up` has not been tested. Development so far used PostgreSQL 16 without Docker.
 
-Next: M4, the auction engine.
+Next: M6, match history and rematches.

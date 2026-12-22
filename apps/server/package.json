@@ -13,6 +13,7 @@
     "dev": "node --watch --env-file-if-exists=../../.env src/index.ts"
   },
   "dependencies": {
+    "@auction/core": "workspace:*",
     "@auction/database": "workspace:*",
     "@auction/shared": "workspace:*",
     "@fastify/helmet": "^13.2.1",

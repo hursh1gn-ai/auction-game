@@ -22,12 +22,10 @@ export function LandingPage() {
           </Link>
         </div>
         <p className="text-muted">
-          Live bidding is still being built. You can gather friends in a room and browse the
-          catalogue now, or{' '}
+          New here?{' '}
           <Link to="/rules" className={textLink}>
-            read how to play
+            Read how to play
           </Link>
-          .
         </p>
       </div>
       <div className="grid grid-cols-2 gap-3" aria-hidden="true">

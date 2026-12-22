@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { AxeBuilder } from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
+import { type Browser, expect, type Page } from '@playwright/test';
 
 export const password = 'correct horse battery';
 
@@ -42,4 +42,49 @@ export async function expectGoodPage(page: Page) {
   }));
   expect(overflow).toBe(0);
   expect(small).toEqual([]);
+}
+
+/** A separate browser with its own cookies, like another person's device. */
+export async function newPlayer(browser: Browser) {
+  const page = await (await browser.newContext()).newPage();
+  return { page, ...(await signUp(page)) };
+}
+
+/** Fills in the form, with other values for the fields named in `numbers`. */
+export async function createRoom(
+  page: Page,
+  name: string,
+  visibility: 'Private' | 'Public' = 'Private',
+  numbers: Record<string, string> = {},
+) {
+  await page.goto('/rooms/new');
+  await page.getByLabel('Room name').fill(name);
+  await page.getByRole('radio', { name: visibility }).check();
+  for (const [label, value] of Object.entries(numbers)) {
+    await page.getByLabel(label).fill(value);
+  }
+  await page.getByRole('button', { name: 'Create room' }).click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+  const code = await page.getByText(/^[2-9A-Z]{4}-[2-9A-Z]{4}$/).textContent();
+  return code ?? '';
+}
+
+/** Lets a test cut the live connection to the real server, and refuse new ones until restored. */
+export async function controlLiveConnection(page: Page) {
+  let blocked = false;
+  const open: { close: () => Promise<void> }[] = [];
+  await page.routeWebSocket(/live-socket/, (socket) => {
+    if (blocked) return void socket.close();
+    const server = socket.connectToServer();
+    open.push({ close: async () => void (await Promise.all([socket.close(), server.close()])) });
+  });
+  return {
+    cut: async () => {
+      blocked = true;
+      await Promise.all(open.splice(0).map((connection) => connection.close()));
+    },
+    restore: () => {
+      blocked = false;
+    },
+  };
 }

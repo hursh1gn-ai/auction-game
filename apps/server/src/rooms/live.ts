@@ -1,11 +1,19 @@
 import type { Server as HttpServer } from 'node:http';
-import type { JoinChannelReply, RoomView } from '@auction/shared';
+import {
+  type BidReply,
+  type JoinChannelReply,
+  placeBidSchema,
+  type RoomView,
+} from '@auction/shared';
 import type { FastifyBaseLogger } from 'fastify';
 import { Server, type Socket } from 'socket.io';
 import { z } from 'zod';
 import type { Auth } from '../auth.ts';
 import { AppError } from '../errors.ts';
-import type { Change, RoomService } from './service.ts';
+import { createRateLimiter } from '../rate-limit.ts';
+import { createMatchClock } from './clock.ts';
+import { type Change, rejectBid } from './match.ts';
+import type { RoomService } from './service.ts';
 
 const OFFLINE_DELAY_MS = 2_000;
 const joinChannelSchema = z.object({ roomId: z.uuid() });
@@ -29,7 +37,10 @@ type LiveSocket = Socket<
   SocketData
 >;
 
-/** The live connection. It only delivers room state; every change to a room uses the HTTP API. */
+/**
+ * The live connection. It delivers room state and takes bids, where speed matters most. Every
+ * other change to a room uses the HTTP API.
+ */
 export function createLive({ server, origin, auth, log }: LiveOptions) {
   const io = new Server(server, {
     path: '/api/live-socket',
@@ -41,6 +52,8 @@ export function createLive({ server, origin, auth, log }: LiveOptions) {
     allowRequest: (request, done) => done(null, request.headers.origin === origin),
   });
   let stopping = false;
+  let clock: ReturnType<typeof createMatchClock> | undefined;
+  const limitBids = createRateLimiter(15, 5_000);
 
   async function findUserId(socket: Socket) {
     const session = await auth.api.getSession({
@@ -65,13 +78,16 @@ export function createLive({ server, origin, auth, log }: LiveOptions) {
 
   return {
     /** Tells the room about a saved change, then drops people who no longer belong there. */
-    publish(room: RoomView, { type, payload }: Change) {
+    publish(room: RoomView, changes: Change[]) {
       const channel = roomChannel(room.id);
-      io.to(channel).emit(type, { payload, room });
-      if (type === 'room_closed') io.socketsLeave(channel);
-      if (type === 'participant_left' && typeof payload['userId'] === 'string') {
-        io.in(userChannel(payload['userId'])).socketsLeave(channel);
+      for (const { type, payload } of changes) {
+        io.to(channel).emit(type, { payload, room });
+        if (type === 'participant_left' && typeof payload['userId'] === 'string') {
+          io.in(userChannel(payload['userId'])).socketsLeave(channel);
+        }
       }
+      if (room.status === 'COMPLETED' || room.status === 'CANCELLED') io.socketsLeave(channel);
+      clock?.watch(room);
     },
 
     /** Browsers with a valid session reconnect by themselves. */
@@ -92,12 +108,19 @@ export function createLive({ server, origin, auth, log }: LiveOptions) {
 
       // After a restart nobody is connected until their browser says so. This waits for the
       // database if it is down, and always finishes before the first person joins a channel.
+      // Running matches are picked up right after that.
+      const matchClock = createMatchClock((roomId) => rooms.advance(roomId), log);
+      clock = matchClock;
       let resetting: Promise<void> | null = null;
-      const presenceReset = () => {
-        resetting ??= rooms.markEveryoneDisconnected().catch((error: unknown) => {
-          resetting = null;
-          throw error;
-        });
+      const recovered = () => {
+        resetting ??= rooms
+          .markEveryoneDisconnected()
+          .then(() => rooms.listRunning())
+          .then((running) => running.forEach((id) => matchClock.wake(id, rooms.recover)))
+          .catch((error: unknown) => {
+            resetting = null;
+            throw error;
+          });
         return resetting;
       };
 
@@ -115,7 +138,7 @@ export function createLive({ server, origin, auth, log }: LiveOptions) {
           }
           const { roomId } = request.data;
           try {
-            await presenceReset();
+            await recovered();
             await rooms.view(roomId, userId);
             // Joining before the snapshot is read means no change can fall between the two.
             await socket.join(roomChannel(roomId));
@@ -129,6 +152,32 @@ export function createLive({ server, origin, auth, log }: LiveOptions) {
             }
             log.error({ err: error }, 'could not join a room channel');
             answer({ ok: false, code: 'SERVER_BUSY', message: 'The server is busy.' });
+          }
+        });
+
+        /** Lets the browser work out how far its clock is from the server's. */
+        socket.on('server_time', (reply: unknown) => {
+          if (typeof reply === 'function') reply(Date.now());
+        });
+
+        socket.on('place_bid', async (input: unknown, reply: unknown) => {
+          const receivedAt = Date.now();
+          if (typeof reply !== 'function') return;
+          const answer = (result: BidReply) => void reply(result);
+          const request = placeBidSchema.safeParse(input);
+          if (!request.success) return answer(rejectBid('BID_TOO_LOW'));
+          try {
+            limitBids(userId);
+          } catch {
+            return answer(rejectBid('RATE_LIMITED'));
+          }
+          try {
+            const result = await rooms.placeBid(userId, request.data, receivedAt);
+            if (!result.ok) log.info({ userId, code: result.code }, 'bid rejected');
+            answer(result);
+          } catch (error) {
+            log.error({ err: error }, 'could not place a bid');
+            answer(rejectBid('SERVER_BUSY'));
           }
         });
 
@@ -148,9 +197,12 @@ export function createLive({ server, origin, auth, log }: LiveOptions) {
       const tidy = setInterval(() => {
         if (tidying) return;
         tidying = true;
-        presenceReset()
-          .then(() => rooms.tidyLobbies())
-          .catch((error: unknown) => log.error({ err: error }, 'could not tidy lobbies'))
+        recovered()
+          .then(() => rooms.tidyRooms())
+          // Catches a match whose last change was saved but never reached the clock.
+          .then(() => rooms.listRunning())
+          .then((running) => running.forEach((id) => matchClock.wakeIfUnwatched(id)))
+          .catch((error: unknown) => log.error({ err: error }, 'could not tidy rooms'))
           .finally(() => {
             tidying = false;
           });
@@ -167,6 +219,7 @@ export function createLive({ server, origin, auth, log }: LiveOptions) {
       }, 60_000);
       return async () => {
         stopping = true;
+        matchClock.stop();
         clearInterval(tidy);
         clearInterval(recheck);
         io.disconnectSockets(true);

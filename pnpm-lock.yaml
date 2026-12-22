@@ -8,6 +8,9 @@ importers:
 
   .:
     devDependencies:
+      '@auction/core':
+        specifier: workspace:*
+        version: link:packages/auction-core
       '@auction/database':
         specifier: workspace:*
         version: link:database
@@ -68,6 +71,9 @@ importers:
 
   apps/server:
     dependencies:
+      '@auction/core':
+        specifier: workspace:*
+        version: link:../../packages/auction-core
       '@auction/database':
         specifier: workspace:*
         version: link:../../database
@@ -156,6 +162,8 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+
+  packages/auction-core: {}
 
   packages/shared:
     dependencies:

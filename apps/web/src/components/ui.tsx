@@ -53,4 +53,5 @@ export function Notice({ kind, children }: { kind: 'good' | 'bad'; children: Rea
 }
 
 const credits = new Intl.NumberFormat('en');
-export const formatCredits = (amount: number) => `${credits.format(amount)} credits`;
+export const formatNumber = (amount: number) => credits.format(amount);
+export const formatCredits = (amount: number) => `${formatNumber(amount)} credits`;

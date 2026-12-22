@@ -23,6 +23,10 @@ export const errorCodes = [
   'ALREADY_IN_ROOM',
   'REMOVED_FROM_ROOM',
   'HOST_ONLY',
+  'NOT_READY',
+  'NOT_IN_PROGRESS',
+  'ITEM_HAS_BIDS',
+  'SERVER_BUSY',
 ] as const;
 export type ErrorCode = (typeof errorCodes)[number];
 

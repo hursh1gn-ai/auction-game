@@ -10,8 +10,11 @@ const MINUTE = 60_000;
 const codeInput = z.strictObject({ code: joinCodeSchema });
 const readyInput = z.strictObject({ ready: z.boolean() });
 const openInput = z.strictObject({ open: z.boolean() });
+const pausedInput = z.strictObject({ paused: z.boolean() });
+const itemInput = z.strictObject({ matchItemId: z.uuid() });
 const personInput = z.strictObject({ userId: z.uuid() });
 const roomParams = z.object({ roomId: z.uuid('That is not a room.') });
+const matchParams = z.object({ matchId: z.uuid('That is not a match.') });
 
 export function registerRoomRoutes(
   app: FastifyInstance,
@@ -100,4 +103,17 @@ export function registerRoomRoutes(
   action('POST', 'remove', personInput, (id, userId, person) =>
     rooms.removeParticipant(id, userId, person.userId),
   );
+  action('POST', 'start', null, (id, userId) => rooms.start(id, userId));
+  action('POST', 'pause', pausedInput, (id, userId, { paused }) =>
+    rooms.setPaused(id, userId, paused),
+  );
+  action('POST', 'skip', itemInput, (id, userId, { matchItemId }) =>
+    rooms.skip(id, userId, matchItemId),
+  );
+  action('POST', 'end', null, (id, userId) => rooms.end(id, userId));
+
+  app.get('/api/matches/:matchId/results', async (request, reply) => {
+    const userId = await requireUser(request, reply);
+    return rooms.results(parseInput(matchParams, request.params).matchId, userId);
+  });
 }
