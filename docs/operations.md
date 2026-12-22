@@ -33,6 +33,8 @@ What the free plans mean for players:
 - Render may restart it at any time. A running auction carries on by itself.
 - It stops for the rest of the month after 750 hours on Render, or 100 compute hours or 5 GB of traffic on Neon.
 - Password reset does not work, because no email service is connected.
+- It is slow but playable. With the server held to a tenth of a processor and 512 MB here, three rooms of four ran without
+  mistakes: 95% of bids were answered within 345 ms, and signing up took one to three seconds. The internet adds to that.
 
 After the first deployment, check in Render's log that `remoteAddress` shows your own public address, also when a request
 carries a made-up `X-Forwarded-For` header. If not, correct `TRUSTED_PROXY_HOPS`.

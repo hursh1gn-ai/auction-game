@@ -12,7 +12,8 @@ export function createDatabase(url: string, options: DatabaseOptions = {}) {
   const pool = new pg.Pool({
     connectionString: url,
     max: 10,
-    connectionTimeoutMillis: 3_000,
+    // Small hosts can be slow to connect when several people sign up at once.
+    connectionTimeoutMillis: 10_000,
   });
   // Without a listener, a dropped idle connection would crash the process.
   pool.on('error', (error) => options.onIdleError?.(error));

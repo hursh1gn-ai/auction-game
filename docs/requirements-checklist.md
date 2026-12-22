@@ -70,6 +70,6 @@ milestone shown.
 | Backups                                                                         | Partial. A restore was practised by hand. Automatic backups need a host      |
 | Database user with limited rights                                               | Done, `database/src/runtime-access.ts`, used by the load test                |
 | Error tracking, response time figures and product statistics                    | Not built. Structured logs only                                              |
-| HTTPS, domain, staging and production environments                              | Not started. Needs a host                                                    |
+| HTTPS, domain, staging and production environments                              | A free test setup is prepared in `render.yaml` and not deployed yet          |
 
 Deferred until after M8: tournaments, computer bidders, blind and reverse auctions, draft mode, trading and voice chat.
