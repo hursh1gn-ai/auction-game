@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import {
   availableCredits,
   deadlineAfterPause,
@@ -5,7 +6,9 @@ import {
   INTERMISSION_MS,
   judgeBid,
   judgeDeadline,
+  drawHiddenValue,
   minimumNextBid,
+  rankPlayers,
   type OpenItem,
   remainingAtPause,
   type Rules,
@@ -126,6 +129,9 @@ async function requireWallet(tx: Transaction, matchId: string, userId: string) {
   return wallet;
 }
 
+/** Unlike Math.random, nobody can work out the next number from earlier ones. */
+const secureRandom = () => randomInt(2 ** 32) / 2 ** 32;
+
 export async function startMatch(
   tx: Transaction,
   room: Room,
@@ -150,21 +156,28 @@ export async function startMatch(
   const [match] = await tx.insert(matches).values({ roomId: room.id, config }).returning();
   if (!match) throw new Error('The match was not created');
   await tx.insert(matchItems).values(
-    chosen.map(({ item, category }, index) => ({
-      matchId: match.id,
-      catalogueItemId: item.id,
-      sequenceNumber: index + 1,
-      startingPrice: Math.max(item.startingPrice, config.minimumStartingPrice),
-      snapshot: {
-        slug: item.slug,
-        name: item.name,
-        description: item.description,
-        category,
-        imageUrl: item.imageKey ? `/items/${item.imageKey}` : null,
-        tags: item.tags,
-        attributes: item.metadata,
-      } satisfies ItemSnapshot,
-    })),
+    chosen.map(({ item, category }, index) => {
+      const startingPrice = Math.max(item.startingPrice, config.minimumStartingPrice);
+      const { value, low, high } = drawHiddenValue(startingPrice, secureRandom);
+      return {
+        matchId: match.id,
+        catalogueItemId: item.id,
+        sequenceNumber: index + 1,
+        startingPrice,
+        hiddenValue: value,
+        valueLow: low,
+        valueHigh: high,
+        snapshot: {
+          slug: item.slug,
+          name: item.name,
+          description: item.description,
+          category,
+          imageUrl: item.imageKey ? `/items/${item.imageKey}` : null,
+          tags: item.tags,
+          attributes: item.metadata,
+        } satisfies ItemSnapshot,
+      };
+    }),
   );
   const created = await tx
     .insert(wallets)
@@ -568,11 +581,16 @@ async function loadPlayers(tx: Transaction, match: Match): Promise<MatchPlayer[]
   }));
 }
 
+/** Goes to players during the match, so it must never hold the secret value. */
 const toMatchItem = (item: MatchItem) => ({
   id: item.id,
   number: item.sequenceNumber,
   startingPrice: item.startingPrice,
   snapshot: itemSnapshotSchema.parse(item.snapshot),
+  valueHint:
+    item.valueLow !== null && item.valueHigh !== null
+      ? { low: item.valueLow, high: item.valueHigh }
+      : null,
 });
 
 export async function loadMatchView(tx: Transaction, room: Room): Promise<MatchView | null> {
@@ -647,19 +665,31 @@ export async function loadResults(tx: Transaction, matchId: string): Promise<Mat
     .leftJoin(ownerships, eq(ownerships.matchItemId, matchItems.id))
     .where(eq(matchItems.matchId, matchId))
     .orderBy(asc(matchItems.sequenceNumber));
+  const reveal = (item: MatchItem) => ({ ...toMatchItem(item), value: item.hiddenValue });
   const withStatus = (status: MatchItem['status']) =>
-    items.filter(({ item }) => item.status === status).map(({ item }) => toMatchItem(item));
+    items.filter(({ item }) => item.status === status).map(({ item }) => reveal(item));
+  const hasValues = items.every(({ item }) => item.hiddenValue !== null);
+  const players = (await loadPlayers(tx, match)).map((player) => {
+    const purchases = items.flatMap(({ item, ownerId, price }) =>
+      ownerId === player.userId && price !== null ? [{ ...reveal(item), price }] : [],
+    );
+    return {
+      player: { ...player, purchases },
+      creditsLeft: player.available,
+      itemValue: purchases.reduce((sum, { value }) => sum + (value ?? 0), 0),
+    };
+  });
   return {
     matchId,
     roomName,
     startedAt: match.startedAt.toISOString(),
     completedAt: found.match.completedAt.toISOString(),
-    players: (await loadPlayers(tx, match)).map((player) => ({
-      ...player,
-      purchases: items.flatMap(({ item, ownerId, price }) =>
-        ownerId === player.userId && price !== null ? [{ ...toMatchItem(item), price }] : [],
-      ),
-    })),
+    players: hasValues
+      ? rankPlayers(players).map(({ player, itemValue, total, place }) => ({
+          ...player,
+          outcome: { place, itemValue, total, profit: itemValue - player.spent },
+        }))
+      : players.map(({ player }) => ({ ...player, outcome: null })),
     unsold: withStatus('UNSOLD'),
     notOffered: withStatus('SELECTED_FOR_MATCH'),
   };

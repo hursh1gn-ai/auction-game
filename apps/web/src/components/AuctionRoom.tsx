@@ -118,6 +118,14 @@ export function AuctionRoom({
               <h2 className="text-2xl sm:text-4xl">{snapshot.name}</h2>
               <p className="text-sm text-muted">{snapshot.category.name}</p>
               <p className="hidden pt-2 sm:block">{snapshot.description}</p>
+              {item.valueHint && (
+                <p className="pt-2 text-sm sm:text-base">
+                  <span className="text-muted">Secretly worth</span>{' '}
+                  <strong className="tabular-nums">
+                    {formatNumber(item.valueHint.low)} to {formatNumber(item.valueHint.high)}
+                  </strong>
+                </p>
+              )}
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4 border-t border-line p-4 sm:p-5">

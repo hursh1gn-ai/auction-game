@@ -64,6 +64,13 @@
       "when": 1797941827356,
       "tag": "0008_retire_first_items",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797941946384,
+      "tag": "0009_hidden_values",
+      "breakpoints": true
     }
   ]
 }

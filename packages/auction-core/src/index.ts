@@ -98,3 +98,42 @@ export const deadlineAfterRestart = (deadlineAt: number, now: number) =>
 export const remainingAtPause = (dueAt: number, now: number) => Math.max(0, dueAt - now);
 export const deadlineAfterPause = (remainingMs: number, now: number) =>
   now + Math.max(remainingMs, MIN_RESUME_MS);
+
+export interface HiddenValue {
+  value: number;
+  /** What players are told before they bid. The value can be anywhere in between, ends included. */
+  low: number;
+  high: number;
+}
+
+/**
+ * Draws what an item is secretly worth, between half and three times its starting price. The hint is
+ * drawn first and the value then falls anywhere in it with the same chance, so knowing these rules
+ * tells a player nothing more than the hint does.
+ * `random` returns a number from 0 up to but not including 1, and must be unpredictable to players.
+ */
+export function drawHiddenValue(startingPrice: number, random: () => number): HiddenValue {
+  const step = startingPrice >= 1_000 ? 100 : startingPrice >= 100 ? 10 : 1;
+  const steps = startingPrice / step;
+  const between = (low: number, high: number) => low + Math.floor(random() * (high - low + 1));
+  const lowest = Math.max(1, Math.ceil(steps * 0.5));
+  const highest = Math.max(lowest + 2, Math.ceil(steps * 3));
+  const width = Math.max(2, Math.round(steps * 1.5));
+  const low = between(lowest, Math.max(lowest, highest - width));
+  const high = low + width;
+  return { value: between(low, high) * step, low: low * step, high: high * step };
+}
+
+/** Credits left plus what the bought items turned out to be worth decide the places. Ties share one. */
+export function rankPlayers<T extends { creditsLeft: number; itemValue: number }>(players: T[]) {
+  const totals = players.map((player) => ({
+    ...player,
+    total: player.creditsLeft + player.itemValue,
+  }));
+  return totals
+    .map((player) => ({
+      ...player,
+      place: 1 + totals.filter((other) => other.total > player.total).length,
+    }))
+    .toSorted((a, b) => a.place - b.place);
+}

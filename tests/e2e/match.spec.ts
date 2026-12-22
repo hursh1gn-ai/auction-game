@@ -29,6 +29,7 @@ test('two people play a whole match', async ({ browser }) => {
     'Seconds for each item': '12',
     'Number of items': '2',
   });
+  await expect(item(friend.page)).toContainText(/Secretly worth [\d,]+ to [\d,]+/);
   await smallestBid(host.page).click();
   await expect(bidPanel(host.page)).toContainText('You have the highest bid.');
   await expect(smallestBid(host.page)).toBeDisabled();
@@ -61,7 +62,10 @@ test('two people play a whole match', async ({ browser }) => {
 
   for (const { page } of [host, friend]) {
     await expect(page.getByText('The auction is over.')).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText('70,000 credits', { exact: true })).toBeVisible();
+    await expect(page.getByText('Paid 70,000')).toBeVisible();
+    // 70,000 is more than any company can be worth.
+    await expect(page.getByText(/^Worth [\d,]+\. Loss [\d,]+$/)).toBeVisible();
+    await expect(page.getByText(/^Winner: /)).toContainText('100,000 credits in total');
     await expect(page.getByRole('heading', { name: 'Unsold' })).toBeVisible();
     await expectGoodPage(page);
   }

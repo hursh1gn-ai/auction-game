@@ -14,7 +14,7 @@ import {
   roomEventTypes,
   type RoomView,
 } from '@auction/shared';
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createTestApp, type TestApp } from './test-app.ts';
 
@@ -355,6 +355,81 @@ describe('settlement', () => {
     expect((await outsider.send('GET', url)).status).toBe(404);
     expect((await outsider.send('GET', `/api/rooms/${roomId}`)).status).toBe(404);
     await checkBooks(roomId);
+  });
+
+  it('keeps values secret until the end, then ranks the players by them', async () => {
+    const { roomId, host, others, match } = await startMatch(2, { itemCount: 2 });
+    const [friend] = others as [Client];
+    const { db } = t.database;
+    // Numbers that cannot turn up anywhere else by chance.
+    const secrets = [8_765_431, 8_765_433];
+    for (const [index, hiddenValue] of secrets.entries()) {
+      await db
+        .update(matchItems)
+        .set({ hiddenValue, valueLow: 5, valueHigh: 9_000_000 })
+        .where(and(eq(matchItems.matchId, match.id), eq(matchItems.sequenceNumber, index + 1)));
+    }
+    await db.update(users).set({ role: 'ADMIN' }).where(eq(users.id, host.id));
+    const seen: unknown[] = [];
+    const look = async () => {
+      for (const player of [host, friend]) {
+        seen.push(await service.view(roomId, player.id));
+        for (const url of [
+          `/api/rooms/${roomId}`,
+          '/api/rooms/current',
+          `/api/matches/${match.id}/results`,
+          `/api/matches/${match.id}/bids`,
+          '/api/me/ledger',
+          '/api/me/matches',
+          `/api/admin/rooms/${roomId}`,
+        ]) {
+          seen.push((await player.send('GET', url)).body);
+        }
+      }
+    };
+    await look();
+    const price = match.item.startingPrice;
+    await bid(roomId, friend, match.item, price);
+    await look();
+    const sold = matchOf(await finishStep(roomId, match));
+    expect(sold.item).toMatchObject({ status: 'SOLD', valueHint: { low: 5, high: 9_000_000 } });
+    await look();
+    const events = await db.select().from(schema.roomEvents);
+    const text = JSON.stringify([seen, events]);
+    for (const secret of secrets) expect(text).not.toContain(String(secret));
+
+    await playToEnd(roomId, host);
+    const { body } = await host.send('GET', `/api/matches/${match.id}/results`);
+    const results = body as MatchResults;
+    expect(results.players.map((p) => p.userId)).toEqual([friend.id, host.id]);
+    expect(results.players[0]?.purchases).toMatchObject([{ price, value: secrets[0] }]);
+    expect(results.players.map((p) => p.outcome)).toEqual([
+      {
+        place: 1,
+        itemValue: 8_765_431,
+        total: 100_000 - price + 8_765_431,
+        profit: 8_765_431 - price,
+      },
+      { place: 2, itemValue: 0, total: 100_000, profit: 0 },
+    ]);
+    expect(results.unsold).toMatchObject([{ value: secrets[1] }]);
+  });
+
+  it('draws new values for every match and still shows matches that had none', async () => {
+    const { roomId, host, match } = await startMatch(2, { itemCount: 20 });
+    const { db } = t.database;
+    const rows = await db.select().from(matchItems).where(eq(matchItems.matchId, match.id));
+    const ratios = rows.map((row) => (row.hiddenValue as number) / row.startingPrice);
+    expect(new Set(ratios).size).toBeGreaterThan(5);
+    await db
+      .update(matchItems)
+      .set({ hiddenValue: null, valueLow: null, valueHigh: null })
+      .where(eq(matchItems.matchId, match.id));
+    expect((await view(roomId, host)).item.valueHint).toBeNull();
+    await service.end(roomId, host.id);
+    await playToEnd(roomId, host);
+    const { body } = await host.send('GET', `/api/matches/${match.id}/results`);
+    expect((body as MatchResults).players.map((p) => p.outcome)).toEqual([null, null]);
   });
 
   it('refuses to rewrite bids or the ledger', async () => {

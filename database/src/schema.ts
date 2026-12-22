@@ -303,6 +303,11 @@ export const matchItems = pgTable(
     openedAt: timestamp('opened_at', { withTimezone: true }),
     closedAt: timestamp('closed_at', { withTimezone: true }),
     soldPrice: bigint('sold_price', { mode: 'number' }),
+    /** Secret until the match is over. Null in matches from before items had a value. */
+    hiddenValue: bigint('hidden_value', { mode: 'number' }),
+    /** The hint that players see. */
+    valueLow: bigint('value_low', { mode: 'number' }),
+    valueHigh: bigint('value_high', { mode: 'number' }),
   },
   (t) => [
     unique('match_items_match_sequence_unique').on(t.matchId, t.sequenceNumber),
@@ -310,6 +315,10 @@ export const matchItems = pgTable(
       .on(t.matchId)
       .where(sql`${t.status} = 'IN_AUCTION'`),
     check('match_items_price_positive', sql`${t.startingPrice} > 0`),
+    check(
+      'match_items_value_in_hint',
+      sql`(${t.hiddenValue} is null and ${t.valueLow} is null and ${t.valueHigh} is null) or (${t.valueLow} > 0 and ${t.hiddenValue} between ${t.valueLow} and ${t.valueHigh})`,
+    ),
     check('match_items_sold_has_price', sql`(${t.status} = 'SOLD') = (${t.soldPrice} is not null)`),
   ],
 );

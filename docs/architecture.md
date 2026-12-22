@@ -103,6 +103,14 @@ Moderators handle reports, mute and suspend players, and inspect rooms. Admins c
 the catalogue and publish an announcement. Nobody can act on themselves or on staff at their own level. Nothing here can
 change a bid, a sale or a finished match.
 
+## Secret values
+
+When a match starts, `startMatch` draws a value and a hint range for every item with the system's secure random numbers and
+stores them with the frozen item copies. While the match runs, `toMatchItem` in `rooms/match.ts` sends the range only. The
+value leaves the server through the results alone, and those exist only once the match has finished. `rankPlayers` in
+`packages/auction-core` then adds up credits left and values. Matches from before this feature have no values, and their
+results show no places.
+
 ## History and rematches
 
 `rooms/history.ts` reads finished matches, their bids and the credit ledger. Results and bids are only for people who played

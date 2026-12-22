@@ -28,6 +28,15 @@ import {
   secondaryButton,
 } from './ui.tsx';
 
+/** Says "profit" or "loss" in words, so the colour is not the only sign. */
+function Profit({ amount }: { amount: number }) {
+  return (
+    <span className={amount < 0 ? 'text-bad' : 'text-good'}>
+      {amount < 0 ? 'Loss' : 'Profit'} {formatNumber(Math.abs(amount))}
+    </span>
+  );
+}
+
 function PlayerResult({
   player,
   isMe,
@@ -35,29 +44,65 @@ function PlayerResult({
   player: MatchResults['players'][number];
   isMe: boolean;
 }) {
+  const { outcome } = player;
   return (
-    <section className={`panel space-y-4 p-5 ${isMe ? 'border-gold' : ''}`}>
+    <section
+      className={`panel space-y-4 p-5 ${isMe ? 'border-gold' : ''}`}
+      aria-label={player.displayName}
+    >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Avatar name={player.avatarKey} className="size-11" />
-        <h2 className="min-w-0 flex-1 truncate text-3xl">
-          {player.displayName}
-          {isMe && <span className="text-muted"> (you)</span>}
+        <h2 className="flex min-w-0 flex-1 text-3xl">
+          <span className="truncate">
+            {outcome && `${outcome.place}. `}
+            {player.displayName}
+          </span>
+          {isMe && <span className="shrink-0 whitespace-pre text-muted"> (you)</span>}
         </h2>
         <p className="w-full text-muted sm:w-auto">
           Spent <strong className="text-text">{formatNumber(player.spent)}</strong>, kept{' '}
           <strong className="text-text">{formatNumber(player.available)}</strong>
         </p>
       </div>
+      {outcome && (
+        <dl className="grid grid-cols-2 gap-3 border-y border-line py-3 sm:grid-cols-3">
+          <div>
+            <dt className="text-sm text-muted">Total</dt>
+            <dd className="font-display text-3xl font-bold text-gold tabular-nums">
+              {formatNumber(outcome.total)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm text-muted">Companies are worth</dt>
+            <dd className="font-display text-3xl font-bold tabular-nums">
+              {formatNumber(outcome.itemValue)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm text-muted">Result</dt>
+            <dd className="font-display text-3xl font-bold tabular-nums">
+              <Profit amount={outcome.profit} />
+            </dd>
+          </div>
+        </dl>
+      )}
       {player.purchases.length === 0 ? (
         <p className="text-muted">Bought nothing.</p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
-          {player.purchases.map(({ id, snapshot, price }) => (
+          {player.purchases.map(({ id, snapshot, price, value }) => (
             <li key={id} className="flex items-center gap-3">
               <ItemImage item={snapshot} className="w-20! rounded-lg" />
               <div className="min-w-0">
                 <p className="font-semibold">{snapshot.name}</p>
-                <p className="text-gold">{formatCredits(price)}</p>
+                <p className="text-gold">
+                  {value === null ? formatCredits(price) : `Paid ${formatNumber(price)}`}
+                </p>
+                {value !== null && (
+                  <p className="text-sm">
+                    Worth {formatNumber(value)}. <Profit amount={value - price} />
+                  </p>
+                )}
               </div>
             </li>
           ))}
@@ -72,7 +117,13 @@ function Leftovers({ title, items }: { title: string; items: MatchResults['unsol
   return (
     <section>
       <h2 className="text-2xl">{title}</h2>
-      <p className="mt-1 text-muted">{items.map((item) => item.snapshot.name).join(', ')}</p>
+      <p className="mt-1 text-muted">
+        {items
+          .map(({ snapshot, value }) =>
+            value === null ? snapshot.name : `${snapshot.name} (worth ${formatNumber(value)})`,
+          )
+          .join(', ')}
+      </p>
     </section>
   );
 }
@@ -150,9 +201,12 @@ function BidLog({ matchId }: { matchId: string }) {
 }
 
 function summarise({ roomName, completedAt, players }: MatchResults) {
-  const lines = players.map(({ displayName, purchases, spent, available }) => {
+  const lines = players.map(({ displayName, purchases, spent, available, outcome }) => {
     const items = purchases.map((p) => `${p.snapshot.name} (${formatNumber(p.price)})`);
-    return `${displayName}: ${items.join(', ') || 'nothing'}. Spent ${formatNumber(spent)}, kept ${formatNumber(available)}.`;
+    const line = `${displayName}: ${items.join(', ') || 'nothing'}. Spent ${formatNumber(spent)}, kept ${formatNumber(available)}.`;
+    if (!outcome) return line;
+    const { place, total, profit } = outcome;
+    return `${place}. ${line} Total ${formatNumber(total)}, ${profit < 0 ? 'loss' : 'profit'} ${formatNumber(Math.abs(profit))}.`;
   });
   return [`${roomName}, ${formatDate(completedAt)}`, ...lines].join('\n');
 }
@@ -172,9 +226,10 @@ export function Results({ matchId }: { matchId: string }) {
   }
   const { roomName, completedAt, players, unsold, notOffered } = results.data;
   const played = players.some((p) => p.userId === me.id);
-  const mineFirst = players.toSorted(
-    (a, b) => Number(b.userId === me.id) - Number(a.userId === me.id),
-  );
+  const winners = players.filter((p) => p.outcome?.place === 1);
+  const winnerNames = winners
+    .map((p) => (p.userId === me.id ? 'you' : p.displayName))
+    .join(' and ');
   const sales = players.flatMap((p) =>
     p.purchases.map((sale) => ({ ...sale, buyer: p.userId === me.id ? 'You' : p.displayName })),
   );
@@ -186,6 +241,13 @@ export function Results({ matchId }: { matchId: string }) {
       </PageTitle>
       <div>
         <p className="text-lg">The auction is over. Here is who bought what.</p>
+        {winners[0]?.outcome && (
+          <p className="text-lg">
+            {winners.length > 1 ? 'Shared first place' : 'Winner'}:{' '}
+            <strong className="text-gold">{winnerNames}</strong>, with{' '}
+            {formatCredits(winners[0].outcome.total)} in total.
+          </p>
+        )}
         <p className="text-muted">
           {formatDate(completedAt)}.{' '}
           {top &&
@@ -193,7 +255,7 @@ export function Results({ matchId }: { matchId: string }) {
         </p>
       </div>
       {played && <Rematch matchId={matchId} />}
-      {mineFirst.map((player) => (
+      {players.map((player) => (
         <PlayerResult key={player.userId} player={player} isMe={player.userId === me.id} />
       ))}
       <Leftovers title="Unsold" items={unsold} />

@@ -10,6 +10,10 @@ const rules = [
     `Everyone starts with the same amount, usually ${formatCredits(defaults.startingBudget)}. Credits are fictional and cannot be bought or cashed out.`,
   ],
   [
+    'Guess what each company is worth',
+    'Every company has a secret value, drawn anew for each auction and never a real share price. You only see a range that it lies in.',
+  ],
+  [
     'Bid on one item at a time',
     `The first bid must meet the starting price. Each later bid must be at least ${formatCredits(defaults.defaultBidIncrement)} higher, and you cannot outbid yourself.`,
   ],
@@ -22,8 +26,12 @@ const rules = [
     'While you lead, your bid is set aside. If someone outbids you, those credits come straight back.',
   ],
   [
-    'Highest bid wins',
+    'Highest bid buys it',
     'When time runs out, the leader pays their bid and owns the item. If nobody bid, it stays unsold and nobody pays.',
+  ],
+  [
+    'Finish with the most',
+    'After the last item, all values are revealed. Pay less than a company is worth and you make a profit, pay more and you lose. The most credits left plus company value wins the game.',
   ],
 ] as const;
 

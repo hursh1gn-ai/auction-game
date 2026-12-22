@@ -11,6 +11,8 @@ export const matchItemSchema = z.object({
   number: z.int(),
   startingPrice: z.int(),
   snapshot: itemSnapshotSchema,
+  /** A hint about the secret value. Null in matches from before items had one. */
+  valueHint: z.object({ low: z.int(), high: z.int() }).nullable(),
 });
 
 export const bidViewSchema = z.object({
@@ -87,18 +89,33 @@ export const bidReplySchema = z.discriminatedUnion('ok', [
 ]);
 export type BidReply = z.infer<typeof bidReplySchema>;
 
+/** Only for finished matches, because it gives the secret value away. */
+export const revealedItemSchema = matchItemSchema.extend({ value: z.int().nullable() });
+
 export const matchResultsSchema = z.object({
   matchId: z.uuid(),
   roomName: z.string(),
   startedAt: z.iso.datetime(),
   completedAt: z.iso.datetime(),
+  /** The winner comes first. */
   players: z.array(
     matchPlayerSchema.extend({
-      purchases: z.array(matchItemSchema.extend({ price: z.int() })),
+      purchases: z.array(revealedItemSchema.extend({ price: z.int() })),
+      /** Null in matches from before items had a value. */
+      outcome: z
+        .object({
+          place: z.int(),
+          itemValue: z.int(),
+          /** Credits left plus the value of the items. */
+          total: z.int(),
+          /** Value of the items minus what they cost. */
+          profit: z.int(),
+        })
+        .nullable(),
     }),
   ),
-  unsold: z.array(matchItemSchema),
+  unsold: z.array(revealedItemSchema),
   /** The match ended before these came up. */
-  notOffered: z.array(matchItemSchema),
+  notOffered: z.array(revealedItemSchema),
 });
 export type MatchResults = z.infer<typeof matchResultsSchema>;

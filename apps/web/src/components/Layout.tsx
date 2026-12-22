@@ -62,7 +62,7 @@ export function Layout({ me }: { me: Me | null }) {
             aria-label="Main"
             className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] md:static md:w-48 md:shrink-0 md:border-0 md:bg-transparent md:py-8 md:pl-4"
           >
-            <ul className="grid grid-cols-4 md:grid-cols-1 md:gap-1">
+            <ul className="grid grid-cols-3 md:grid-cols-1 md:gap-1">
               {links.map(({ to, label, Icon }) => (
                 <li key={to}>
                   <NavLink
