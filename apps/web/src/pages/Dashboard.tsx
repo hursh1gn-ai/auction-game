@@ -1,16 +1,26 @@
-import { cataloguePageSchema } from '@auction/shared';
+import { cataloguePageSchema, currentRoomSchema } from '@auction/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { api } from '../api.ts';
 import { Avatar } from '../components/Avatar.tsx';
 import { ItemCard } from '../components/ItemCard.tsx';
-import { Failure, Loading, PageTitle, secondaryButton, textLink } from '../components/ui.tsx';
+import {
+  Failure,
+  Loading,
+  PageTitle,
+  primaryButton,
+  secondaryButton,
+  textLink,
+} from '../components/ui.tsx';
 import { useMe } from '../useMe.ts';
-
-const roomActions = ['Create a room', 'Join with a code', 'Browse public rooms'];
 
 export function DashboardPage() {
   const me = useMe();
+  const current = useQuery({
+    queryKey: ['rooms', 'current'],
+    queryFn: ({ signal }) => api('/rooms/current', currentRoomSchema, { signal }),
+    staleTime: 0,
+  });
   const top = useQuery({
     queryKey: ['catalogue', 'top'],
     queryFn: ({ signal }) =>
@@ -30,22 +40,31 @@ export function DashboardPage() {
 
       <section className="panel space-y-4 p-5 sm:p-6">
         <h2 className="text-3xl">Play</h2>
-        <p id="rooms-status" className="text-muted">
-          Rooms are not available yet. They are the next part of the game to be built.
+        {current.data?.room ? (
+          <>
+            <p>
+              You have a place in <strong>{current.data.room.name}</strong>.
+            </p>
+            <Link to={`/rooms/${current.data.room.id}`} className={primaryButton}>
+              Return to your room
+            </Link>
+          </>
+        ) : (
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <Link to="/rooms/new" className={primaryButton}>
+              Create a room
+            </Link>
+            <Link to="/join" className={secondaryButton}>
+              Join with a code
+            </Link>
+            <Link to="/rooms" className={secondaryButton}>
+              Browse public rooms
+            </Link>
+          </div>
+        )}
+        <p className="text-sm text-muted">
+          You can gather players in a room now. Live bidding is still being built.
         </p>
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-          {roomActions.map((label) => (
-            <button
-              key={label}
-              type="button"
-              disabled
-              aria-describedby="rooms-status"
-              className={secondaryButton}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
         <p>
           <Link to="/rules" className={textLink}>
             Read how to play

@@ -2,7 +2,7 @@ import { signInSchema, signUpSchema } from '@auction/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
 import { meQuery, post } from '../api.ts';
-import { Form } from '../components/Form.tsx';
+import { FieldsForm } from '../components/FieldsForm.tsx';
 import { PageTitle, textLink } from '../components/ui.tsx';
 
 /** After the cookie is set, loading the user makes VisitorsOnly move on to the next page. */
@@ -21,7 +21,7 @@ export function SignInPage() {
     <div className="mx-auto max-w-md space-y-6">
       <PageTitle tab="Sign in">Sign in</PageTitle>
       <div className="panel p-5 sm:p-6">
-        <Form
+        <FieldsForm
           schema={signInSchema}
           fields={[
             { name: 'email', label: 'Email', type: 'email', autoComplete: 'email' },
@@ -41,7 +41,7 @@ export function SignInPage() {
               Forgot your password?
             </Link>
           </p>
-        </Form>
+        </FieldsForm>
       </div>
       <p className="text-muted">
         New here?{' '}
@@ -60,7 +60,7 @@ export function SignUpPage() {
     <div className="mx-auto max-w-md space-y-6">
       <PageTitle tab="Create account">Create your account</PageTitle>
       <div className="panel p-5 sm:p-6">
-        <Form
+        <FieldsForm
           schema={signUpSchema}
           fields={[
             {

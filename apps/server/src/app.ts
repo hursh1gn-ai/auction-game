@@ -13,6 +13,9 @@ import type { Mailer } from './mailer.ts';
 import { registerAuthRoutes } from './routes/auth.ts';
 import { registerCatalogueRoutes } from './routes/catalogue.ts';
 import { registerMeRoutes } from './routes/me.ts';
+import { registerRoomRoutes } from './routes/rooms.ts';
+import { createLive } from './rooms/live.ts';
+import { createRoomService } from './rooms/service.ts';
 import { createRequireUser } from './session.ts';
 
 const defaultWebRoot = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -106,9 +109,14 @@ export async function buildApp({
 
   const auth = createAuth({ config, database, mailer, log: app.log });
   const requireUser = createRequireUser(auth);
-  registerAuthRoutes(app, auth);
+  const live = createLive({ server: app.server, origin, auth, log: app.log });
+  const rooms = createRoomService(database, live.publish);
+  registerAuthRoutes(app, auth, live);
   registerMeRoutes(app, database, requireUser);
   registerCatalogueRoutes(app, database, requireUser);
+  registerRoomRoutes(app, rooms, requireUser);
+  const stopLive = live.start(rooms);
+  app.addHook('preClose', stopLive);
 
   const hasWebApp = existsSync(webRoot);
   if (hasWebApp) await app.register(fastifyStatic, { root: webRoot });

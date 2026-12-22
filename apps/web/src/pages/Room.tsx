@@ -1,0 +1,369 @@
+import { type Participant, roomViewSchema, type RoomView, startBlockers } from '@auction/shared';
+import { useMutation } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { api, post } from '../api.ts';
+import { Avatar } from '../components/Avatar.tsx';
+import { RoomRules } from '../components/RoomRules.tsx';
+import { RoomSettingsForm } from '../components/RoomSettingsForm.tsx';
+import { ShareCode } from '../components/ShareCode.tsx';
+import {
+  Loading,
+  messageFor,
+  Notice,
+  PageTitle,
+  primaryButton,
+  secondaryButton,
+} from '../components/ui.tsx';
+import { useMe } from '../useMe.ts';
+import { type Connection, useRoom } from '../useRoom.ts';
+
+const departures: Record<string, string> = {
+  removed: 'The host removed you from this room.',
+  left: 'You left this room.',
+  away: 'You were away for too long, so your place was freed.',
+  closed_by_host: 'The host closed this room.',
+  everyone_left: 'This room has closed.',
+  abandoned: 'This room closed because nobody was here.',
+};
+
+function ConnectionStatus({
+  connection,
+  onRetry,
+}: {
+  connection: Connection;
+  onRetry: () => void;
+}) {
+  if (connection === 'live') {
+    return (
+      <p role="status" className="font-medium text-good">
+        <span aria-hidden="true">● </span>Live
+      </p>
+    );
+  }
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-3 font-medium text-gold">
+      <span>
+        <span aria-hidden="true">○ </span>
+        {connection === 'connecting' ? 'Connecting…' : 'Connection lost. Reconnecting…'}
+      </span>
+      {connection === 'reconnecting' && (
+        <button type="button" className={secondaryButton} onClick={onRetry}>
+          Reconnect now
+        </button>
+      )}
+    </div>
+  );
+}
+
+interface PersonProps {
+  person: Participant;
+  isMe: boolean;
+  isHost: boolean;
+  /** Given to the host, for other people. */
+  onRemove?: (() => void) | undefined;
+  onMakeHost?: (() => void) | undefined;
+  disabled: boolean;
+}
+
+function Person({ person, isMe, isHost, onRemove, onMakeHost, disabled }: PersonProps) {
+  const state = !person.connected
+    ? { icon: '○', text: 'Offline', color: 'text-muted' }
+    : isHost
+      ? { icon: '★', text: 'Host', color: 'text-gold' }
+      : person.ready
+        ? { icon: '✓', text: 'Ready', color: 'text-good' }
+        : { icon: '…', text: 'Not ready', color: 'text-muted' };
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+      <Avatar
+        name={person.avatarKey}
+        className={`size-11 ${person.connected ? '' : 'opacity-50'}`}
+      />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-semibold">
+          {person.displayName}
+          {isMe && <span className="font-normal text-muted"> (you)</span>}
+        </p>
+        <p className="truncate text-sm text-muted">@{person.username}</p>
+      </div>
+      <p className={`font-medium ${state.color}`}>
+        <span aria-hidden="true">{state.icon} </span>
+        {isHost && !person.connected ? 'Host, offline' : state.text}
+      </p>
+      {onRemove && onMakeHost && (
+        <div className="flex w-full gap-2 sm:w-auto">
+          <button
+            type="button"
+            className={secondaryButton}
+            disabled={disabled}
+            aria-label={`Make host: ${person.displayName}`}
+            onClick={onMakeHost}
+          >
+            Make host
+          </button>
+          <button
+            type="button"
+            className={secondaryButton}
+            disabled={disabled}
+            aria-label={`Remove ${person.displayName}`}
+            onClick={onRemove}
+          >
+            Remove
+          </button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function Lobby({
+  room,
+  live,
+  receive,
+}: {
+  room: RoomView;
+  live: boolean;
+  receive: (r: RoomView) => void;
+}) {
+  const me = useMe();
+  const navigate = useNavigate();
+  const [editing, setEditing] = useState(false);
+  const closeDialog = useRef<HTMLDialogElement>(null);
+  const isHost = room.hostUserId === me.id;
+  const self = room.participants.find((p) => p.userId === me.id);
+  const checking = room.status === 'READY_CHECK';
+  const blockers = startBlockers(room);
+
+  const change = useMutation({
+    mutationFn: ({ path, body }: { path: string; body: object }) =>
+      api(`/rooms/${room.id}/${path}`, roomViewSchema, { method: 'POST', body }),
+    onSuccess: receive,
+  });
+  const exit = useMutation({
+    mutationFn: (path: 'leave' | 'close') => post(`/rooms/${room.id}/${path}`),
+    onSuccess: () => navigate('/dashboard'),
+  });
+  const busy = change.isPending || exit.isPending || !live;
+  const failed = change.error ?? exit.error;
+  const setReady = (ready: boolean) => change.mutate({ path: 'ready', body: { ready } });
+
+  if (editing && isHost && !checking) {
+    return (
+      <section className="panel max-w-2xl space-y-5 p-5 sm:p-6">
+        <h2 className="text-3xl">Room settings</h2>
+        <p className="text-muted">Saving asks everyone to mark themselves ready again.</p>
+        <RoomSettingsForm
+          initial={{ name: room.name, visibility: room.visibility, config: room.config }}
+          submitLabel="Save settings"
+          busyLabel="Saving…"
+          onSubmit={async (settings) => {
+            const body = settings;
+            receive(
+              await api(`/rooms/${room.id}/config`, roomViewSchema, { method: 'PATCH', body }),
+            );
+            setEditing(false);
+          }}
+        />
+        <button type="button" className={secondaryButton} onClick={() => setEditing(false)}>
+          Cancel
+        </button>
+      </section>
+    );
+  }
+
+  return (
+    <div className="grid items-start gap-5 lg:grid-cols-[3fr_2fr]">
+      <div className="space-y-5">
+        {!isHost && self && (
+          <section
+            className={`panel flex flex-wrap items-center justify-between gap-4 p-5 ${checking && !self.ready ? 'border-gold' : ''}`}
+          >
+            <p className="font-medium">
+              {self.ready
+                ? 'You are ready. The host will start the match.'
+                : checking
+                  ? 'The host wants to start. Are you ready?'
+                  : 'Tell the host when you are ready.'}
+            </p>
+            <button
+              type="button"
+              className={self.ready ? secondaryButton : primaryButton}
+              disabled={busy}
+              onClick={() => setReady(!self.ready)}
+            >
+              {self.ready ? 'I am not ready' : 'I am ready'}
+            </button>
+          </section>
+        )}
+        <section className="panel p-5 sm:p-6">
+          <h2 className="text-3xl">
+            Players{' '}
+            <span className="text-muted">
+              {room.participants.length} of {room.config.maxParticipants}
+            </span>
+          </h2>
+          <ul className="mt-2 divide-y divide-line">
+            {room.participants.map((person) => {
+              const manage = isHost && person.userId !== me.id;
+              const body = { userId: person.userId };
+              return (
+                <Person
+                  key={person.userId}
+                  person={person}
+                  isMe={person.userId === me.id}
+                  isHost={person.userId === room.hostUserId}
+                  disabled={busy}
+                  onRemove={manage ? () => change.mutate({ path: 'remove', body }) : undefined}
+                  onMakeHost={manage ? () => change.mutate({ path: 'host', body }) : undefined}
+                />
+              );
+            })}
+          </ul>
+        </section>
+        {isHost && (
+          <section className="panel space-y-4 p-5 sm:p-6">
+            <h2 className="text-3xl">Start the match</h2>
+            {blockers.length > 0 ? (
+              <ul className="space-y-1">
+                {blockers.map((blocker) => (
+                  <li key={blocker}>{blocker}</li>
+                ))}
+              </ul>
+            ) : (
+              <Notice kind="good">Everyone is ready.</Notice>
+            )}
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                className={secondaryButton}
+                disabled={busy}
+                onClick={() => change.mutate({ path: 'ready-check', body: { open: !checking } })}
+              >
+                {checking ? 'Cancel ready check' : 'Ask if everyone is ready'}
+              </button>
+              <button
+                type="button"
+                className={primaryButton}
+                disabled
+                aria-describedby="start-unavailable"
+              >
+                Start auction
+              </button>
+            </div>
+            <p id="start-unavailable" className="text-sm text-muted">
+              Starting is not available yet. Live bidding is the next part of the game to be built.
+            </p>
+          </section>
+        )}
+        {failed && <Notice kind="bad">{messageFor(failed)}</Notice>}
+      </div>
+
+      <div className="space-y-5">
+        {room.joinCode && (
+          <section className="panel p-5 sm:p-6">
+            <ShareCode code={room.joinCode} />
+          </section>
+        )}
+        <section className="panel space-y-4 p-5 sm:p-6">
+          <h2 className="text-3xl">Rules</h2>
+          <RoomRules config={room.config} category={room.categoryName} />
+          {isHost && (
+            <>
+              <button
+                type="button"
+                className={secondaryButton}
+                disabled={busy || checking}
+                onClick={() => setEditing(true)}
+              >
+                Change settings
+              </button>
+              {checking && (
+                <p className="text-sm text-muted">Settings are locked during the ready check.</p>
+              )}
+            </>
+          )}
+        </section>
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            className={secondaryButton}
+            disabled={busy}
+            onClick={() => exit.mutate('leave')}
+          >
+            Leave room
+          </button>
+          {isHost && (
+            <button
+              type="button"
+              className={secondaryButton}
+              disabled={busy}
+              onClick={() => closeDialog.current?.showModal()}
+            >
+              Close room
+            </button>
+          )}
+        </div>
+        <dialog
+          ref={closeDialog}
+          aria-labelledby="close-title"
+          className="panel m-auto max-w-sm space-y-4 p-6 text-text backdrop:bg-black/70"
+        >
+          <h2 id="close-title" className="text-3xl">
+            Close this room?
+          </h2>
+          <p>Everyone will be sent out, and the room code will stop working.</p>
+          <form method="dialog" className="flex flex-wrap gap-3">
+            <button className={primaryButton} onClick={() => exit.mutate('close')}>
+              Close room for everyone
+            </button>
+            <button className={secondaryButton}>Keep it open</button>
+          </form>
+        </dialog>
+      </div>
+    </div>
+  );
+}
+
+export function RoomPage() {
+  const { roomId = '' } = useParams();
+  return <OpenRoom key={roomId} roomId={roomId} />;
+}
+
+function OpenRoom({ roomId }: { roomId: string }) {
+  const me = useMe();
+  const { room, connection, refusal, departure, receive, reconnect } = useRoom(roomId, me.id);
+
+  const ended = departure ? (departures[departure] ?? 'You are no longer in this room.') : refusal;
+  if (ended) {
+    return (
+      <div className="mx-auto max-w-md space-y-5 py-12 text-center">
+        <PageTitle tab="Room">Out of the room</PageTitle>
+        <p role="alert">{ended}</p>
+        <Link to="/dashboard" className={primaryButton}>
+          Go to the home page
+        </Link>
+      </div>
+    );
+  }
+  if (!room) {
+    return connection === 'connecting' ? (
+      <Loading label="Opening the room" />
+    ) : (
+      <div className="mx-auto max-w-md py-12">
+        <ConnectionStatus connection={connection} onRetry={reconnect} />
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <PageTitle tab={room.name}>
+          <span className="break-words">{room.name}</span>
+        </PageTitle>
+        <ConnectionStatus connection={connection} onRetry={reconnect} />
+      </div>
+      <Lobby room={room} live={connection === 'live'} receive={receive} />
+    </div>
+  );
+}

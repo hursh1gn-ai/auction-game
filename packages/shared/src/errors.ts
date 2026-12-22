@@ -16,6 +16,13 @@ export const errorCodes = [
   'RESET_LINK_INVALID',
   'RESET_UNAVAILABLE',
   'DISPLAY_NAME_COOLDOWN',
+  'ROOM_NOT_FOUND',
+  'ROOM_FULL',
+  'ROOM_STARTED',
+  'ROOM_LOCKED',
+  'ALREADY_IN_ROOM',
+  'REMOVED_FROM_ROOM',
+  'HOST_ONLY',
 ] as const;
 export type ErrorCode = (typeof errorCodes)[number];
 

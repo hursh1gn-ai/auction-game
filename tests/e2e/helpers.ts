@@ -32,8 +32,12 @@ export async function expectGoodPage(page: Page) {
   const { overflow, small } = await page.evaluate(() => ({
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     small: [...document.querySelectorAll('button, input:not(.sr-only), select')]
-      .filter((e) => !(e instanceof HTMLInputElement && e.type === 'checkbox'))
-      .filter((e) => e.getBoundingClientRect().height < 44)
+      .filter((e) => {
+        // Tapping a label also works, so small ticks and dots count with their label.
+        const target = e.matches('[type=checkbox], [type=radio]') ? e.closest('label') : e;
+        const { width, height } = (target ?? e).getBoundingClientRect();
+        return width > 0 && height < 44;
+      })
       .map((e) => e.outerHTML.slice(0, 80)),
   }));
   expect(overflow).toBe(0);

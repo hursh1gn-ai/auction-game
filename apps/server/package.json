@@ -6,7 +6,8 @@
   "exports": {
     "./app": "./src/app.ts",
     "./config": "./src/config.ts",
-    "./mailer": "./src/mailer.ts"
+    "./mailer": "./src/mailer.ts",
+    "./rooms": "./src/rooms/service.ts"
   },
   "scripts": {
     "dev": "node --watch --env-file-if-exists=../../.env src/index.ts"
@@ -19,6 +20,7 @@
     "better-auth": "^1.7.31",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.10",
+    "socket.io": "^4.8.4",
     "zod": "^4.6.7"
   }
 }

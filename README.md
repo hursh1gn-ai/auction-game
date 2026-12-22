@@ -3,8 +3,8 @@
 A real-time multiplayer auction game played with fictional credits. The server is the auctioneer: it decides
 every bid, timer, budget and result, and the browser only shows state and sends commands.
 
-**Current milestone: M2, accounts and catalogue.** You can create an account, sign in, reset a password, edit your
-profile and browse the demo catalogue. Rooms and bidding do not exist yet. See
+**Current milestone: M3, rooms and the lobby.** People can create public or private rooms, join by code or link, and share a
+live lobby with ready states, settings and host controls. Bidding does not exist yet. See
 [the checklist](docs/requirements-checklist.md).
 
 ## Run it
@@ -31,6 +31,11 @@ If you set up an earlier version, copy the new lines from `.env.example` into `.
 `pnpm db:migrate` and `pnpm db:seed` again.
 
 To use your own PostgreSQL 16 instead of Docker, skip `pnpm db:up` and set `DATABASE_URL` in `.env`.
+
+### Try it as two players
+
+One browser holds one account. Open a second browser, or a private window, and create a second account there. Create a
+room in the first, copy the invite link, and open it in the second.
 
 ## Commands
 
@@ -73,8 +78,9 @@ The integration tests need a database user that may create databases. The Docker
 ## Known limits
 
 - No email service is connected. In production, password reset answers that it is not available.
+- Run one server process only. Presence and rate limits are kept in its memory.
 - Email addresses are not verified, so an account can be created with someone else's address.
 - The CI workflow has not run yet, because the code is not on GitHub.
 - `pnpm db:up` has not been tested. Development so far used PostgreSQL 16 without Docker.
 
-Next: M3, rooms and the lobby.
+Next: M4, the auction engine.

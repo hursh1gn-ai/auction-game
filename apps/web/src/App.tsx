@@ -5,12 +5,16 @@ import { meQuery } from './api.ts';
 import { Layout } from './components/Layout.tsx';
 import { Failure, Loading } from './components/ui.tsx';
 import { CataloguePage } from './pages/Catalogue.tsx';
+import { CreateRoomPage } from './pages/CreateRoom.tsx';
 import { DashboardPage } from './pages/Dashboard.tsx';
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/ResetPassword.tsx';
 import { ItemPage } from './pages/Item.tsx';
+import { JoinRoomPage } from './pages/JoinRoom.tsx';
 import { LandingPage } from './pages/Landing.tsx';
 import { NotFoundPage } from './pages/NotFound.tsx';
 import { ProfilePage } from './pages/Profile.tsx';
+import { PublicRoomsPage } from './pages/PublicRooms.tsx';
+import { RoomPage } from './pages/Room.tsx';
 import { RulesPage } from './pages/Rules.tsx';
 import { SettingsPage } from './pages/Settings.tsx';
 import { SignInPage, SignUpPage } from './pages/SignIn.tsx';
@@ -58,6 +62,10 @@ export function App() {
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="catalogue" element={<CataloguePage />} />
           <Route path="catalogue/:slug" element={<ItemPage />} />
+          <Route path="join" element={<JoinRoomPage />} />
+          <Route path="rooms" element={<PublicRoomsPage />} />
+          <Route path="rooms/new" element={<CreateRoomPage />} />
+          <Route path="rooms/:roomId" element={<RoomPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>

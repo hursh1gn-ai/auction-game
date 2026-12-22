@@ -22,8 +22,8 @@ export function LandingPage() {
           </Link>
         </div>
         <p className="text-muted">
-          Live rooms are still being built. You can create an account and look through the catalogue
-          now, or{' '}
+          Live bidding is still being built. You can gather friends in a room and browse the
+          catalogue now, or{' '}
           <Link to="/rules" className={textLink}>
             read how to play
           </Link>

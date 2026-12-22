@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { runMigrations } from '@auction/database';
 import { buildApp } from '@auction/server/app';
 import { loadConfig } from '@auction/server/config';
+import { io } from 'socket.io-client';
 import { createTestDatabase } from './test-database.ts';
 
 export interface SentMail {
@@ -56,6 +57,8 @@ export async function createTestApp() {
     };
   }
 
+  type Client = ReturnType<typeof createClient>;
+
   async function signUp(overrides: Record<string, string> = {}) {
     const client = createClient();
     const username = `user_${randomBytes(5).toString('hex')}`;
@@ -69,8 +72,23 @@ export async function createTestApp() {
     return { client, details, result };
   }
 
+  let address: Promise<string> | undefined;
+  /** Opens a live connection with the client's cookie, as a browser tab would. */
+  async function openSocket(client: Client, headers: Record<string, string> = {}) {
+    address ??= app.listen({ host: '127.0.0.1', port: 0 });
+    const cookie = [...client.cookies].map(([name, value]) => `${name}=${value}`).join('; ');
+    return io(await address, {
+      path: '/api/live-socket',
+      transports: ['websocket'],
+      forceNew: true,
+      reconnection: false,
+      extraHeaders: { origin: 'http://localhost:3000', cookie, ...headers },
+    });
+  }
+
   return {
     app,
+    openSocket,
     database,
     mails,
     createClient,

@@ -1,7 +1,7 @@
 import { changePasswordSchema, meSchema } from '@auction/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, meQuery, post } from '../api.ts';
-import { Form } from '../components/Form.tsx';
+import { FieldsForm } from '../components/FieldsForm.tsx';
 import { messageFor, Notice, PageTitle, secondaryButton } from '../components/ui.tsx';
 import { useMe } from '../useMe.ts';
 
@@ -48,7 +48,7 @@ export function SettingsPage() {
 
       <section className="panel space-y-4 p-5 sm:p-6">
         <h2 className="text-3xl">Change password</h2>
-        <Form
+        <FieldsForm
           schema={changePasswordSchema}
           fields={[
             {

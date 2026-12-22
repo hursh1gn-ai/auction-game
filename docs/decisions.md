@@ -35,6 +35,22 @@ The owner approved the build plan, with this stack and these rules, on 22 Decemb
 | The catalogue needs an account                                | The specification gives visitors only the public pages                                                            |
 | Settings show only what works today                           | Sound, notifications, blocking and data export arrive with the features they control                              |
 
+### Added in M3
+
+| Decision                                                                                                               | Reason                                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Rooms change through the HTTP API; the live connection only delivers state                                             | One place checks identity, input and permission                                                                                 |
+| Every event carries the whole room and its sequence number                                                             | A client that missed events is correct again after the next one. Rooms hold at most 10 people, so this stays small              |
+| Live connections use WebSocket only                                                                                    | Browsers name the page behind a WebSocket, which lets the server refuse other sites. Networks that block WebSockets cannot play |
+| One open room per person                                                                                               | Prevents a player from holding seats in several matches. The database enforces it                                               |
+| Join codes have 8 characters from 31, about 850 billion codes                                                          | With 20 tries per person every 10 minutes, guessing is hopeless. A room password adds little and is left out                    |
+| Outsiders get the same answer for a private room and a missing one                                                     | Reveals nothing about private rooms                                                                                             |
+| An absent host is replaced after 1 minute, an absent player's seat is freed after 2, and an empty room closes after 10 | The specification asks for grace periods but gives no lengths                                                                   |
+| Changing settings clears everyone's ready mark                                                                         | They agreed to different rules                                                                                                  |
+| Settings lock during the ready check                                                                                   | Same reason                                                                                                                     |
+| A removed player cannot rejoin that room                                                                               | Otherwise removal means nothing                                                                                                 |
+| The host is ready by starting                                                                                          | They need no extra step                                                                                                         |
+
 ## Open
 
 Confirm before public launch: theme, teams or simple collections, scoring, public rooms, guest accounts, item source,

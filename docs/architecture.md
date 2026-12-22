@@ -4,7 +4,7 @@ Parts marked _planned_ do not exist yet.
 
 ## Parts
 
-One Node.js process serves the API, the live connection (_planned_, M3) and the built web app from one address.
+One Node.js process serves the API, the live connection and the built web app from one address.
 PostgreSQL is the only source of truth. There is no Redis until a second server process is needed.
 
 | Layer         | Location                                | Rule                                                        |
@@ -27,7 +27,18 @@ request.
 Rate limits use the connection's address. The server sets that itself and ignores forwarded addresses unless
 `TRUSTED_PROXY_HOPS` says how many proxies to trust.
 
-## Match states (_planned_, M3 and M4)
+## Rooms
+
+`apps/server/src/rooms/service.ts` holds every room action. Each one locks the room's row, checks permission, makes the
+change and saves a numbered row in `room_events`, all in one transaction. After it commits, `live.ts` sends the new state to
+everyone in the room.
+
+A browser opens a WebSocket with its session cookie and asks to join a room's channel. The server checks the seat, joins the
+channel, and only then reads the state it sends back, so no change can slip between the two. The browser keeps the state with
+the highest sequence and ignores the rest. Someone is offline once all their tabs have been gone for 2 seconds. Sessions
+behind open connections are checked again every minute, and at once on sign-out.
+
+## Match states (lobby states built, the rest _planned_ for M4)
 
 | From        | To                              | Cause                                              |
 | ----------- | ------------------------------- | -------------------------------------------------- |
@@ -51,7 +62,7 @@ The catalogue has its own status (DRAFT, PUBLISHED, ARCHIVED), which a match nev
 Closing an item takes the same lock and re-reads the deadline, so a bid and a close cannot both win.
 Settling an item twice changes nothing: one ownership per match item is a database constraint.
 
-## Reconnecting (_planned_, M5)
+## Reconnecting
 
-Events are numbered per room. A returning player gets a full snapshot with the last number and applies only later
-events. If a number is missing, the browser asks for a new snapshot.
+Reconnecting is the same as connecting: the browser asks to join the channel again and gets the current state. The lobby
+works this way now, and matches will use it from M5.

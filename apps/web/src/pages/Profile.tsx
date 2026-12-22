@@ -9,7 +9,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { api, meQuery } from '../api.ts';
 import { Avatar } from '../components/Avatar.tsx';
-import { Form } from '../components/Form.tsx';
+import { FieldsForm } from '../components/FieldsForm.tsx';
 import { messageFor, Notice, PageTitle } from '../components/ui.tsx';
 import { useMe } from '../useMe.ts';
 
@@ -58,7 +58,7 @@ export function ProfilePage() {
           </div>
           {avatarFailed && <Notice kind="bad">{messageFor(save.error)}</Notice>}
         </fieldset>
-        <Form
+        <FieldsForm
           schema={displayNameForm}
           fields={[
             {

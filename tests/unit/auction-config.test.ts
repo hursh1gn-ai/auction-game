@@ -5,7 +5,6 @@ describe('auctionConfigSchema', () => {
   it("fills in the specification's defaults", () => {
     expect(auctionConfigSchema.parse({})).toEqual({
       mode: 'CLASSIC_ASCENDING',
-      visibility: 'PRIVATE',
       minParticipants: 2,
       maxParticipants: 10,
       startingBudget: 100_000,
@@ -17,7 +16,9 @@ describe('auctionConfigSchema', () => {
         extensionSeconds: 10,
         maxTotalExtensionSeconds: 60,
       },
-      allowSpectators: true,
+      minimumStartingPrice: 100,
+      categorySlug: null,
+      itemCount: 10,
     });
   });
 

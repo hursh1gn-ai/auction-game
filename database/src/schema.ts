@@ -4,12 +4,14 @@ import {
   boolean,
   check,
   index,
+  integer,
   jsonb,
   pgEnum,
   pgTable,
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -140,4 +142,87 @@ export const catalogueItems = pgTable(
     check('catalogue_items_starting_price_range', sql`${t.startingPrice} between 1 and 1000000000`),
     index('catalogue_items_status_category_idx').on(t.status, t.categoryId),
   ],
+);
+
+export const roomStatus = pgEnum('room_status', [
+  'WAITING',
+  'READY_CHECK',
+  'IN_PROGRESS',
+  'PAUSED',
+  'COMPLETED',
+  'CANCELLED',
+]);
+export const roomVisibility = pgEnum('room_visibility', ['PRIVATE', 'PUBLIC']);
+
+export const rooms = pgTable(
+  'rooms',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Cleared when the room closes, so a code only ever leads to an open room. */
+    joinCode: text('join_code').unique(),
+    hostUserId: uuid('host_user_id')
+      .notNull()
+      .references(() => users.id),
+    name: text('name').notNull(),
+    visibility: roomVisibility('visibility').notNull(),
+    status: roomStatus('status').notNull().default('WAITING'),
+    config: jsonb('config').$type<Record<string, unknown>>().notNull(),
+    /** Number of the latest row in room_events. */
+    eventSequence: integer('event_sequence').notNull().default(0),
+    closedReason: text('closed_reason'),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index('rooms_status_visibility_created_idx').on(t.status, t.visibility, t.createdAt),
+    check(
+      'rooms_code_only_while_open',
+      sql`(${t.status} in ('COMPLETED', 'CANCELLED')) = (${t.joinCode} is null)`,
+    ),
+  ],
+);
+
+export const roomMembers = pgTable(
+  'room_members',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    roomId: uuid('room_id')
+      .notNull()
+      .references(() => rooms.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    /** True while this person holds a seat in an open room. */
+    active: boolean('active').notNull().default(true),
+    /** The host removed this person, who may not come back. */
+    removed: boolean('removed').notNull().default(false),
+    ready: boolean('ready').notNull().default(false),
+    /** Null while at least one of their browsers is connected. */
+    disconnectedAt: timestamp('disconnected_at', { withTimezone: true }).defaultNow(),
+    joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
+    leftAt: timestamp('left_at', { withTimezone: true }),
+  },
+  (t) => [
+    unique('room_members_room_user_unique').on(t.roomId, t.userId),
+    uniqueIndex('room_members_one_active_room')
+      .on(t.userId)
+      .where(sql`${t.active}`),
+  ],
+);
+
+/** Append-only history of each room. */
+export const roomEvents = pgTable(
+  'room_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    roomId: uuid('room_id')
+      .notNull()
+      .references(() => rooms.id, { onDelete: 'cascade' }),
+    sequence: integer('sequence').notNull(),
+    type: text('type').notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [unique('room_events_room_sequence_unique').on(t.roomId, t.sequence)],
 );

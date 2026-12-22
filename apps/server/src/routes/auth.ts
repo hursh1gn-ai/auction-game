@@ -10,6 +10,7 @@ import {
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Auth } from '../auth.ts';
 import { AppError, parseInput } from '../errors.ts';
+import type { Live } from '../rooms/live.ts';
 import { forwardCookies, toHeaders } from '../session.ts';
 
 type KnownError = [status: number, code: ErrorCode, message: string, field?: string];
@@ -36,7 +37,7 @@ const knownErrors: Record<string, KnownError> = {
   UNAUTHORIZED: [401, 'NOT_SIGNED_IN', 'Sign in to continue.'],
 };
 
-export function registerAuthRoutes(app: FastifyInstance, auth: Auth) {
+export function registerAuthRoutes(app: FastifyInstance, auth: Auth, live: Live) {
   /**
    * Passes validated input to Better Auth over its HTTP handler, which applies its rate limits and
    * origin checks. Only the paths used below are reachable, and session tokens in its answers are
@@ -98,7 +99,12 @@ export function registerAuthRoutes(app: FastifyInstance, auth: Auth) {
   app.post('/api/auth/sign-in', (request, reply) =>
     callAuth(request, reply, '/sign-in/email', parseInput(signInSchema, request.body)),
   );
-  app.post('/api/auth/sign-out', (request, reply) => callAuth(request, reply, '/sign-out'));
+  app.post('/api/auth/sign-out', async (request, reply) => {
+    const session = await auth.api.getSession({ headers: toHeaders(request) });
+    const result = await callAuth(request, reply, '/sign-out');
+    if (session) live.disconnectUser(session.user.id);
+    return result;
+  });
   app.post('/api/auth/request-password-reset', (request, reply) =>
     callAuth(
       request,

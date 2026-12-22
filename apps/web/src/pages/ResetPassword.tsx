@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { meQuery, post } from '../api.ts';
-import { Form } from '../components/Form.tsx';
+import { FieldsForm } from '../components/FieldsForm.tsx';
 import { Notice, PageTitle, primaryButton, textLink } from '../components/ui.tsx';
 
 export function ForgotPasswordPage() {
@@ -11,7 +11,7 @@ export function ForgotPasswordPage() {
     <div className="mx-auto max-w-md space-y-6">
       <PageTitle tab="Reset password">Reset your password</PageTitle>
       <div className="panel p-5 sm:p-6">
-        <Form
+        <FieldsForm
           schema={requestResetSchema}
           fields={[
             {
@@ -66,7 +66,7 @@ export function ResetPasswordPage() {
       <PageTitle tab="Choose a password">Choose a new password</PageTitle>
       {token ? (
         <div className="panel p-5 sm:p-6">
-          <Form
+          <FieldsForm
             schema={resetPasswordSchema}
             extra={{ token }}
             fields={[

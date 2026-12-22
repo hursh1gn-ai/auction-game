@@ -5,6 +5,7 @@ const executablePath = process.env['PLAYWRIGHT_EXECUTABLE_PATH'];
 
 export default defineConfig({
   testDir: 'tests/e2e',
+  fullyParallel: true,
   forbidOnly: Boolean(process.env['CI']),
   use: {
     baseURL: url,

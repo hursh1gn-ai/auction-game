@@ -48,8 +48,7 @@ export function RulesPage() {
         ))}
       </ol>
       <p className="text-muted">
-        Hosts will be able to change these numbers for their own room. Live rooms are still being
-        built.
+        Hosts can change these numbers for their own room. Live bidding is still being built.
       </p>
     </div>
   );
