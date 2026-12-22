@@ -21,6 +21,8 @@ export default defineConfig({
     command: 'node --env-file-if-exists=.env tests/e2e/server.ts',
     url: `${url}/api/health`,
     reuseExistingServer: false,
+    // Shows the server's warnings and errors next to the failed tests.
+    stdout: 'pipe',
     // Gives the server time to remove its database.
     gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
   },

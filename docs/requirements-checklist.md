@@ -24,7 +24,7 @@ milestone shown.
 | Public rooms, host transfer, seats kept on disconnect | Done                     | `apps/server/src/rooms/service.ts`                    | `tests/integration/rooms.test.ts`                                                               |
 | Live connection sign-in and room isolation            | Done                     | `apps/server/src/rooms/live.ts`                       | `tests/integration/rooms.test.ts`                                                               |
 | Lobby reconnects with current state                   | Done                     | `apps/web/src/useRoom.ts`                             | `tests/e2e/rooms.spec.ts`                                                                       |
-| CI checks                                             | Partial                  | `.github/workflows/ci.yml`                            | Never run; needs GitHub                                                                         |
+| CI checks                                             | Done                     | `.github/workflows/ci.yml`                            | Runs on GitHub after every change                                                               |
 
 ## MVP acceptance criteria (specification, section 20)
 

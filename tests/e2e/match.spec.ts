@@ -80,6 +80,8 @@ test('two people play a whole match', async ({ browser }) => {
   await expectGoodPage(friend.page);
 
   await friend.page.getByRole('link', { name: 'Home', exact: true }).click();
+  // The page being left also links to the match.
+  await expect(friend.page.getByRole('heading', { name: /^Hello/ })).toBeVisible();
   await friend.page.getByRole('link', { name: /Two items/ }).click();
   await expect(friend.page.getByText('Bought nothing.')).toBeVisible();
   await host.page.getByRole('button', { name: 'Rematch' }).click();
