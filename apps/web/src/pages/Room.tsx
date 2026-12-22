@@ -398,9 +398,11 @@ function OpenRoom({ roomId }: { roomId: string }) {
           {live && <ConnectionStatus connection={connection} onRetry={reconnect} />}
         </div>
         <p className="truncate text-sm text-muted">
-          {room.match
-            ? `Item ${room.match.item.number} of ${room.match.itemCount}${lastItem ? ', the last one' : ''}`
-            : 'Waiting to start'}
+          {room.match?.market
+            ? `Market, round ${room.match.market.round + 1} of ${room.match.market.rounds}${room.match.ending ? ', the last one' : ''}`
+            : room.match
+              ? `Item ${room.match.item.number} of ${room.match.itemCount}${lastItem ? ', the last one' : ''}`
+              : 'Waiting to start'}
         </p>
       </div>
       <Avatar name={me.avatarKey} className="size-10" />

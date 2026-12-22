@@ -9,6 +9,7 @@ import { BidControls } from './BidControls.tsx';
 import { ConfirmButton } from './ConfirmButton.tsx';
 import { Countdown, secondsUntil, useServerTime } from './Countdown.tsx';
 import { ItemImage } from './ItemImage.tsx';
+import { Market } from './Market.tsx';
 import { type ChosenPerson, OptionsButton } from './PersonDialog.tsx';
 import { ShareCode } from './ShareCode.tsx';
 import { EyeIcon } from './icons.tsx';
@@ -28,12 +29,15 @@ function Player({
   isMe,
   isHost,
   leading,
+  shares,
   onOptions,
 }: {
   player: MatchPlayer;
   isMe: boolean;
   isHost: boolean;
   leading: boolean;
+  /** What their shares are worth, once the market is open. */
+  shares: number | null;
   /** Left out for spectators, who cannot report from here. */
   onOptions?: (() => void) | undefined;
 }) {
@@ -42,7 +46,9 @@ function Player({
     isHost && 'Host',
     away,
     leading && '✓ Leading',
-    player.itemsWon > 0 && `${player.itemsWon} ${player.itemsWon === 1 ? 'item' : 'items'} won`,
+    shares !== null
+      ? `${formatNumber(shares)} in shares`
+      : player.itemsWon > 0 && `${player.itemsWon} ${player.itemsWon === 1 ? 'item' : 'items'} won`,
   ].filter(Boolean);
   return (
     <li className="flex min-h-14 items-center gap-2 sm:gap-3">
@@ -56,7 +62,7 @@ function Player({
           <p className={`text-sm ${leading ? 'text-good' : 'text-muted'}`}>{facts.join(', ')}</p>
         )}
       </div>
-      <p className="font-semibold tabular-nums">{formatCr(player.available)}</p>
+      <p className="font-semibold tabular-nums">{formatCr(player.available + (shares ?? 0))}</p>
       {onOptions &&
         (isMe ? (
           <span className="hidden w-11 sm:block" />
@@ -95,7 +101,7 @@ export function AuctionRoom({
   const me = useMe();
   const navigate = useNavigate();
   const now = useServerTime(clockOffset);
-  const { item, players } = match;
+  const { item, players, market } = match;
   const { snapshot, bids } = item;
   const highest = bids[0];
   const leader = players.find((p) => p.userId === highest?.userId);
@@ -107,6 +113,13 @@ export function AuctionRoom({
   const paused = room.status === 'PAUSED';
   const seconds = secondsUntil(match.dueAt, now);
   const last = match.ending || item.number === match.itemCount;
+  const opensMarket = players.some((p) => p.itemsWon > 0);
+  /** Shares that have been sold are already part of the credits. */
+  const sharesOf = (userId: string) =>
+    market &&
+    market.stakes
+      .filter((stake) => stake.ownerId === userId && !stake.sale)
+      .reduce((sum, stake) => sum + (stake.worths.at(-1) ?? 0), 0);
 
   const control = useMutation({
     mutationFn: ({ path, body }: { path: string; body?: object }) =>
@@ -124,71 +137,88 @@ export function AuctionRoom({
 
   return (
     <div
-      className={`grid items-start gap-4 sm:gap-5 lg:grid-cols-[1.65fr_1fr] ${seated ? 'max-md:pb-44' : ''}`}
+      className={`grid items-start gap-4 sm:gap-5 lg:grid-cols-[1.65fr_1fr] ${seated && !market ? 'max-md:pb-44' : ''}`}
     >
       <div className="min-w-0 space-y-4 sm:space-y-5">
-        <section className="panel overflow-hidden sm:p-5" aria-label="Item">
-          <div className="sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] sm:gap-5">
-            <div className="grid place-items-center bg-[radial-gradient(circle,#5b2fa8,#1c1539_75%)] py-3 sm:bg-none sm:p-0">
-              <ItemImage
-                item={snapshot}
-                className="rounded-lg glow max-sm:h-36! max-sm:w-auto! sm:rounded-xl"
-              />
-            </div>
-            <div className="space-y-2 px-4 pt-3 sm:p-0">
-              <h2 className="text-xl break-words sm:text-2xl">{snapshot.name}</h2>
-              <p className={badge}>{snapshot.category.name}</p>
-              <p className="hidden sm:block">{snapshot.description}</p>
-              {item.valueHint && (
-                <p>
-                  <span className="text-muted">Secretly worth</span>{' '}
-                  <strong className="whitespace-nowrap tabular-nums">
-                    {formatNumber(item.valueHint.low)} to {formatNumber(item.valueHint.high)}
-                  </strong>
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="grid grid-cols-2 divide-x divide-line p-4 pt-3 sm:mt-5 sm:border-t sm:border-line sm:p-0 sm:pt-5">
-            <div role="status" className="min-w-0 pr-3">
-              <p className="text-sm text-muted">
-                {open ? (highest ? 'Highest bid' : 'Starts at') : highest ? 'Sold for' : 'Result'}
-              </p>
-              <p className="text-2xl font-bold whitespace-nowrap text-gold tabular-nums sm:text-4xl">
-                {highest || open ? formatCr(highest?.amount ?? item.startingPrice) : 'Unsold'}
-              </p>
-              <p className="mt-1 flex items-center gap-2 truncate text-sm sm:text-base">
-                {highest ? (
-                  <>
-                    {leader && <Avatar name={leader.avatarKey} className="size-6" />}
-                    <span
-                      className={`truncate ${highest.userId === me.id ? 'font-semibold text-good' : ''}`}
-                    >
-                      {nameOf(highest)}
-                    </span>
-                  </>
-                ) : (
-                  <span className="text-muted">No bids{open && ' yet'}</span>
-                )}
-              </p>
-            </div>
-            <div className="min-w-0 pl-3 sm:pl-5">
-              {open ? (
-                <Countdown match={match} config={room.config} now={now} />
-              ) : (
-                <>
-                  <p className="text-sm text-muted">{last ? 'Results in' : 'Next item in'}</p>
-                  <p className="text-2xl font-bold tabular-nums sm:text-4xl">
-                    {paused ? 'Paused' : `${seconds ?? 0}s`}
+        {market && (
+          <Market
+            match={match}
+            market={market}
+            userId={me.id}
+            now={now}
+            busy={busy}
+            onSell={(stake) => control.mutate({ path: 'sell', body: stake })}
+          />
+        )}
+        {!market && (
+          <section className="panel overflow-hidden sm:p-5" aria-label="Item">
+            <div className="sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] sm:gap-5">
+              <div className="grid place-items-center bg-[radial-gradient(circle,#5b2fa8,#1c1539_75%)] py-3 sm:bg-none sm:p-0">
+                <ItemImage
+                  item={snapshot}
+                  className="rounded-lg glow max-sm:h-36! max-sm:w-auto! sm:rounded-xl"
+                />
+              </div>
+              <div className="space-y-2 px-4 pt-3 sm:p-0">
+                <h2 className="text-xl break-words sm:text-2xl">
+                  {item.stake && `${item.stake.percent}% of `}
+                  {snapshot.name}
+                </h2>
+                <p className={badge}>{snapshot.category.name}</p>
+                <p className="hidden sm:block">{snapshot.description}</p>
+                {item.stake && (
+                  <p>
+                    <span className="text-muted">Worth today</span>{' '}
+                    <strong className="whitespace-nowrap tabular-nums">
+                      {formatCr(item.stake.worth)}
+                    </strong>
                   </p>
-                </>
-              )}
+                )}
+              </div>
             </div>
-          </div>
-        </section>
+            <div className="grid grid-cols-2 divide-x divide-line p-4 pt-3 sm:mt-5 sm:border-t sm:border-line sm:p-0 sm:pt-5">
+              <div role="status" className="min-w-0 pr-3">
+                <p className="text-sm text-muted">
+                  {open ? (highest ? 'Highest bid' : 'Starts at') : highest ? 'Sold for' : 'Result'}
+                </p>
+                <p className="text-2xl font-bold whitespace-nowrap text-gold tabular-nums sm:text-4xl">
+                  {highest || open ? formatCr(highest?.amount ?? item.startingPrice) : 'Unsold'}
+                </p>
+                <p className="mt-1 flex items-center gap-2 truncate text-sm sm:text-base">
+                  {highest ? (
+                    <>
+                      {leader && <Avatar name={leader.avatarKey} className="size-6" />}
+                      <span
+                        className={`truncate ${highest.userId === me.id ? 'font-semibold text-good' : ''}`}
+                      >
+                        {nameOf(highest)}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-muted">No bids{open && ' yet'}</span>
+                  )}
+                </p>
+              </div>
+              <div className="min-w-0 pl-3 sm:pl-5">
+                {open ? (
+                  <Countdown match={match} total={room.config.timerSeconds} now={now} />
+                ) : (
+                  <>
+                    <p className="text-sm text-muted">
+                      {!last ? 'Next item in' : opensMarket ? 'Market opens in' : 'Results in'}
+                    </p>
+                    <p className="text-2xl font-bold tabular-nums sm:text-4xl">
+                      {paused ? 'Paused' : `${seconds ?? 0}s`}
+                    </p>
+                  </>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* On phones the controls stay within thumb reach, above the navigation. */}
-        {seated ? (
+        {market && seated ? null : seated ? (
           <div className="md:panel md:p-5">
             <section
               aria-label="Place a bid"
@@ -263,7 +293,7 @@ export function AuctionRoom({
           <section className="panel grid gap-3 p-4 sm:p-5">
             <h2 className="text-lg">Host controls</h2>
             <div className="flex min-h-11 items-center justify-between gap-3">
-              <span id="pause-label">Pause auction</span>
+              <span id="pause-label">{market ? 'Pause market' : 'Pause auction'}</span>
               <button
                 type="button"
                 role="switch"
@@ -278,33 +308,37 @@ export function AuctionRoom({
                 </span>
               </button>
             </div>
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p>Skip this item</p>
-                <p className="text-sm text-muted">Possible until someone bids on it.</p>
+            {!market && (
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p>Skip this item</p>
+                  <p className="text-sm text-muted">Possible until someone bids on it.</p>
+                </div>
+                <button
+                  type="button"
+                  className={secondaryButton}
+                  aria-label="Skip item"
+                  disabled={busy || paused || !open || Boolean(highest)}
+                  onClick={() => control.mutate({ path: 'skip', body: { matchItemId: item.id } })}
+                >
+                  Skip
+                </button>
               </div>
-              <button
-                type="button"
-                className={secondaryButton}
-                aria-label="Skip item"
-                disabled={busy || paused || !open || Boolean(highest)}
-                onClick={() => control.mutate({ path: 'skip', body: { matchItemId: item.id } })}
-              >
-                Skip
-              </button>
-            </div>
+            )}
             <ConfirmButton
-              label="End auction"
-              title="End the auction?"
-              confirmLabel="End auction"
+              label={market ? 'Close market' : 'End auction'}
+              title={market ? 'Close the market early?' : 'End the auction?'}
+              confirmLabel={market ? 'Close market' : 'End auction'}
               cancelLabel="Keep playing"
               className={`${dangerButton} w-full`}
               disabled={busy || match.ending}
               onConfirm={() => control.mutate({ path: 'end' })}
             >
-              {open
-                ? 'This item finishes normally. The items after it will not be offered.'
-                : 'The remaining items will not be offered.'}
+              {market
+                ? 'The prices move once more, and then the results are shown.'
+                : open
+                  ? 'This item finishes normally. The items after it will not be offered.'
+                  : 'The remaining items will not be offered.'}
             </ConfirmButton>
           </section>
         )}
@@ -325,6 +359,7 @@ export function AuctionRoom({
                 isMe={player.userId === me.id}
                 isHost={player.userId === room.hostUserId}
                 leading={open && highest?.userId === player.userId}
+                shares={sharesOf(player.userId)}
                 onOptions={
                   seated
                     ? () => onChoose({ userId: player.userId, displayName: player.displayName })
@@ -334,26 +369,28 @@ export function AuctionRoom({
             ))}
           </ul>
         </section>
-        <section className="panel p-4 sm:p-5">
-          <h2 className="text-lg">Bids on this item</h2>
-          {bids.length === 0 ? (
-            <p className="mt-2 text-muted">No bids{open && ' yet'}.</p>
-          ) : (
-            <ol className="mt-1 divide-y divide-line">
-              {bids.slice(0, 8).map((bid) => (
-                <li key={bid.id} className="flex items-baseline gap-3 py-2.5">
-                  <span className="truncate">{nameOf(bid)}</span>
-                  <strong className="font-semibold whitespace-nowrap tabular-nums">
-                    {formatCr(bid.amount)}
-                  </strong>
-                  <span className="ml-auto text-sm whitespace-nowrap text-muted">
-                    {ago(bid.acceptedAt, now)}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
+        {!market && (
+          <section className="panel p-4 sm:p-5">
+            <h2 className="text-lg">Bids on this item</h2>
+            {bids.length === 0 ? (
+              <p className="mt-2 text-muted">No bids{open && ' yet'}.</p>
+            ) : (
+              <ol className="mt-1 divide-y divide-line">
+                {bids.slice(0, 8).map((bid) => (
+                  <li key={bid.id} className="flex items-baseline gap-3 py-2.5">
+                    <span className="truncate">{nameOf(bid)}</span>
+                    <strong className="font-semibold whitespace-nowrap tabular-nums">
+                      {formatCr(bid.amount)}
+                    </strong>
+                    <span className="ml-auto text-sm whitespace-nowrap text-muted">
+                      {ago(bid.acceptedAt, now)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        )}
         {seated && room.config.allowSpectators && room.joinCode && (
           <section className="panel p-4 sm:p-5">
             <ShareCode code={room.joinCode} />
@@ -369,8 +406,9 @@ export function AuctionRoom({
             disabled={busy}
             onConfirm={() => leave.mutate()}
           >
-            You cannot come back to this auction. You keep what you won, and if you have the highest
-            bid now, it still counts.
+            {market
+              ? 'You cannot come back. Your shares stay in the market until the end.'
+              : 'You cannot come back to this auction. You keep what you won, and if you have the highest bid now, it still counts.'}
           </ConfirmButton>
         )}
       </div>

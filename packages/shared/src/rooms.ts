@@ -114,6 +114,9 @@ export const roomEventTypes = [
   'auction_paused',
   'auction_resumed',
   'auction_ending',
+  'market_opened',
+  'market_moved',
+  'stake_sold',
   'auction_completed',
 ] as const;
 export type RoomEventType = (typeof roomEventTypes)[number];

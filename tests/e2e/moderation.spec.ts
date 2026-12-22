@@ -114,7 +114,7 @@ test('an admin adds an item, publishes a notice and reads the log', async ({ bro
   await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
   await page.getByLabel('Name', { exact: true }).fill(name);
   await page.getByLabel('Category', { exact: true }).selectOption({ label: 'Fashion' });
-  await page.getByLabel('Starting price in credits').fill('1,250');
+  await page.getByLabel('Company size').fill('1,250');
   await page.getByLabel('Tags').fill('light, light, brass');
   await expectGoodPage(page);
   await page.getByRole('button', { name: 'Add item' }).click();

@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { INTERMISSION_MS, MIN_RESUME_MS, OUTAGE_MS, RECOVERY_MS } from '@auction/core';
+import {
+  INTERMISSION_MS,
+  MARKET_ROUND_MS,
+  MARKET_ROUNDS,
+  MIN_RESUME_MS,
+  OUTAGE_MS,
+  RECOVERY_MS,
+} from '@auction/core';
 import { schema, seedCatalogue } from '@auction/database';
 import { createRoomService, GRACE } from '@auction/server/rooms';
 import {
@@ -7,6 +14,7 @@ import {
   type BidHistory,
   type BidReply,
   type Ledger,
+  type MarketStake,
   type MatchHistory,
   type MatchResults,
   type MatchView,
@@ -14,7 +22,7 @@ import {
   roomEventTypes,
   type RoomView,
 } from '@auction/shared';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createTestApp, type TestApp } from './test-app.ts';
 
@@ -90,7 +98,7 @@ async function playToEnd(roomId: string, player: Client) {
 /** Rebuilds every wallet from the ledger and the bids, and compares. */
 async function checkBooks(roomId: string) {
   const { db } = t.database;
-  const signed = sql<number>`coalesce(sum(case when ${ledgerEntries.type} in ('MATCH_BUDGET_GRANT', 'BID_RESERVATION_RELEASE') then ${ledgerEntries.amount} else -${ledgerEntries.amount} end), 0)::float`;
+  const signed = sql<number>`coalesce(sum(case when ${ledgerEntries.type} in ('MATCH_BUDGET_GRANT', 'BID_RESERVATION_RELEASE', 'STAKE_SALE') then ${ledgerEntries.amount} else -${ledgerEntries.amount} end), 0)::float`;
   const rows = await db
     .select({ wallet: wallets, balance: signed })
     .from(wallets)
@@ -110,7 +118,8 @@ async function checkBooks(roomId: string) {
     .innerJoin(matches, eq(ownerships.matchId, matches.id))
     .where(eq(matches.roomId, roomId));
   for (const { wallet, balance } of rows) {
-    expect(balance).toBe(wallet.startingBudget - wallet.completedSpend - wallet.reservedAmount);
+    const held = wallet.startingBudget - wallet.completedSpend - wallet.reservedAmount;
+    expect(balance).toBe(held + wallet.saleIncome);
     const mine = owned.filter((o) => o.owned.userId === wallet.userId);
     expect(mine.reduce((sum, o) => sum + o.owned.purchasePrice, 0)).toBe(wallet.completedSpend);
   }
@@ -159,18 +168,31 @@ describe('starting', () => {
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
   });
 
-  it('only offers items that the budget can buy, and counts them for the settings', async () => {
-    const [cheapest] = await t.database.db
-      .select({ price: catalogueItems.startingPrice })
-      .from(catalogueItems)
-      .orderBy(asc(catalogueItems.startingPrice))
-      .limit(1);
-    const startingBudget = cheapest?.price as number;
-    await expect(startMatch(2, { startingBudget, itemCount: 12 })).rejects.toMatchObject({
+  it('sells stakes that everyone can afford to open, and counts the items of a category', async () => {
+    const small = { startingBudget: 500, minimumStartingPrice: 100, itemCount: 20 };
+    const { match } = await startMatch(2, small);
+    const rows = await t.database.db
+      .select()
+      .from(matchItems)
+      .where(eq(matchItems.matchId, match.id))
+      .orderBy(asc(matchItems.sequenceNumber));
+    for (const { startingPrice, stakePercent, stakeWorth } of rows) {
+      expect(startingPrice).toBeGreaterThanOrEqual(100);
+      expect(startingPrice).toBeLessThanOrEqual(500);
+      expect(stakePercent).toBeGreaterThanOrEqual(1);
+      expect(stakeWorth).toBeGreaterThan(0);
+    }
+    expect(new Set(rows.map((row) => row.stakeWorth)).size).toBeGreaterThan(3);
+    const [first] = rows;
+    expect(match.item.stake).toEqual({ percent: first?.stakePercent, worth: first?.stakeWorth });
+    const [category] = await t.database.db
+      .insert(schema.categories)
+      .values({ slug: 'empty', name: 'Empty' })
+      .returning();
+    expect(category).toBeDefined();
+    await expect(startMatch(2, { categorySlug: 'empty' })).rejects.toMatchObject({
       code: 'INVALID_INPUT',
     });
-    const { match } = await startMatch(2, { startingBudget, itemCount: 1 });
-    expect(match.item.startingPrice).toBeLessThanOrEqual(startingBudget);
   });
 
   it('keeps its own copy of each item', async () => {
@@ -357,79 +379,27 @@ describe('settlement', () => {
     await checkBooks(roomId);
   });
 
-  it('keeps values secret until the end, then ranks the players by them', async () => {
-    const { roomId, host, others, match } = await startMatch(2, { itemCount: 2 });
-    const [friend] = others as [Client];
+  it('still shows the results of matches from before there were stakes', async () => {
+    const { roomId, host, others, match } = await startMatch();
     const { db } = t.database;
-    // Numbers that cannot turn up anywhere else by chance.
-    const secrets = [8_765_431, 8_765_433];
-    for (const [index, hiddenValue] of secrets.entries()) {
-      await db
-        .update(matchItems)
-        .set({ hiddenValue, valueLow: 5, valueHigh: 9_000_000 })
-        .where(and(eq(matchItems.matchId, match.id), eq(matchItems.sequenceNumber, index + 1)));
-    }
-    await db.update(users).set({ role: 'ADMIN' }).where(eq(users.id, host.id));
-    const seen: unknown[] = [];
-    const look = async () => {
-      for (const player of [host, friend]) {
-        seen.push(await service.view(roomId, player.id));
-        for (const url of [
-          `/api/rooms/${roomId}`,
-          '/api/rooms/current',
-          `/api/matches/${match.id}/results`,
-          `/api/matches/${match.id}/bids`,
-          '/api/me/ledger',
-          '/api/me/matches',
-          `/api/admin/rooms/${roomId}`,
-        ]) {
-          seen.push((await player.send('GET', url)).body);
-        }
-      }
-    };
-    await look();
+    const set = (values: Partial<typeof matchItems.$inferInsert>) =>
+      db.update(matchItems).set(values).where(eq(matchItems.matchId, match.id));
+    await set({ stakePercent: null, stakeWorth: null, hiddenValue: 9, valueLow: 5, valueHigh: 9 });
     const price = match.item.startingPrice;
-    await bid(roomId, friend, match.item, price);
-    await look();
-    const sold = matchOf(await finishStep(roomId, match));
-    expect(sold.item).toMatchObject({ status: 'SOLD', valueHint: { low: 5, high: 9_000_000 } });
-    await look();
-    const events = await db.select().from(schema.roomEvents);
-    const text = JSON.stringify([seen, events]);
-    for (const secret of secrets) expect(text).not.toContain(String(secret));
-
-    await playToEnd(roomId, host);
-    const { body } = await host.send('GET', `/api/matches/${match.id}/results`);
-    const results = body as MatchResults;
-    expect(results.players.map((p) => p.userId)).toEqual([friend.id, host.id]);
-    expect(results.players[0]?.purchases).toMatchObject([{ price, value: secrets[0] }]);
-    expect(results.players.map((p) => p.outcome)).toEqual([
-      {
-        place: 1,
-        itemValue: 8_765_431,
-        total: 100_000 - price + 8_765_431,
-        profit: 8_765_431 - price,
-      },
-      { place: 2, itemValue: 0, total: 100_000, profit: 0 },
-    ]);
-    expect(results.unsold).toMatchObject([{ value: secrets[1] }]);
-  });
-
-  it('draws new values for every match and still shows matches that had none', async () => {
-    const { roomId, host, match } = await startMatch(2, { itemCount: 20 });
-    const { db } = t.database;
-    const rows = await db.select().from(matchItems).where(eq(matchItems.matchId, match.id));
-    const ratios = rows.map((row) => (row.hiddenValue as number) / row.startingPrice);
-    expect(new Set(ratios).size).toBeGreaterThan(5);
-    await db
-      .update(matchItems)
-      .set({ hiddenValue: null, valueLow: null, valueHigh: null })
-      .where(eq(matchItems.matchId, match.id));
-    expect((await view(roomId, host)).item.valueHint).toBeNull();
+    await bid(roomId, host, match.item, price);
+    // Without stakes there is nothing to trade, so the match ends after the last item.
     await service.end(roomId, host.id);
-    await playToEnd(roomId, host);
-    const { body } = await host.send('GET', `/api/matches/${match.id}/results`);
-    expect((body as MatchResults).players.map((p) => p.outcome)).toEqual([null, null]);
+    const closed = matchOf(await finishStep(roomId, match));
+    expect((await finishStep(roomId, closed)).status).toBe('COMPLETED');
+    const old = await service.results(match.id, host.id);
+    expect(old.players[1]?.purchases).toMatchObject([
+      { price, value: 9, stake: null, market: null },
+    ]);
+    expect(old.players.map((p) => p.outcome?.profit)).toEqual([0, 9 - price]);
+    expect(old.players[0]?.userId).toBe(others[0]?.id);
+    await set({ hiddenValue: null, valueLow: null, valueHigh: null });
+    const oldest = await service.results(match.id, host.id);
+    expect(oldest.players.map((p) => p.outcome)).toEqual([null, null]);
   });
 
   it('refuses to rewrite bids or the ledger', async () => {
@@ -496,12 +466,215 @@ describe('host controls', () => {
     expect(ending).toMatchObject({ status: 'IN_PROGRESS', match: { ending: true } });
     const closed = matchOf(await finishStep(roomId, match));
     expect(closed.item.status).toBe('SOLD');
-    expect((await finishStep(roomId, closed)).status).toBe('COMPLETED');
+    expect(matchOf(await finishStep(roomId, closed)).market).toMatchObject({ round: 0 });
+    await playToEnd(roomId, host);
     const results = await service.results(match.id, host.id);
     expect(results.notOffered.map((i) => i.number)).toEqual([2, 3]);
     // Listed by rank, and a buyer can make a loss.
     const buyer = results.players.find((p) => p.userId === host.id);
     expect(buyer?.purchases).toHaveLength(1);
+  });
+});
+
+describe('the made-up market', () => {
+  /** Both players own one stake, and the market has just opened. */
+  async function openMarket(config: object = {}) {
+    const started = await startMatch(2, config);
+    const { roomId, host, others } = started;
+    const [friend] = others as [Client];
+    let { match } = started;
+    for (const player of [host, friend]) {
+      await bid(roomId, player, match.item, match.item.startingPrice);
+      match = matchOf(await finishStep(roomId, match));
+      match = matchOf(await finishStep(roomId, match));
+    }
+    return { roomId, host, friend, match, market: marketOf(match) };
+  }
+  function marketOf(match: MatchView) {
+    if (!match.market) throw new Error('No market');
+    return match.market;
+  }
+  const worthOf = (stake: MarketStake | undefined) => stake?.worths.at(-1) as number;
+  const sell = (roomId: string, player: Client, stake: MarketStake | undefined, more = {}) =>
+    service.sell(roomId, player.id, {
+      matchItemId: stake?.id as string,
+      worth: worthOf(stake),
+      ...more,
+    });
+  const refused = (message: string) => ({ code: 'NOT_FOR_SALE', message });
+
+  it('moves the prices five times, then ranks everyone by what they ended up with', async () => {
+    const { roomId, host, friend, match, market } = await openMarket();
+    expect(market).toMatchObject({ round: 0, rounds: MARKET_ROUNDS });
+    expect(market.stakes.map((s) => [s.ownerId, s.worths.length])).toEqual([
+      [host.id, 1],
+      [friend.id, 1],
+    ]);
+    let now = match;
+    for (let round = 1; round < MARKET_ROUNDS; round++) {
+      const due = Date.parse(now.dueAt as string);
+      expect(marketOf(matchOf(await service.advance(roomId, due - 1))).round).toBe(round - 1);
+      now = matchOf(await service.advance(roomId, due));
+      expect(Date.parse(now.dueAt as string) - due).toBe(MARKET_ROUND_MS);
+      expect(marketOf(now).round).toBe(round);
+      expect(marketOf(now).news).toHaveLength(1);
+      for (const stake of marketOf(now).stakes) expect(stake.worths).toHaveLength(round + 1);
+    }
+    expect((await finishStep(roomId, now)).status).toBe('COMPLETED');
+    const { players } = await service.results(match.id, host.id);
+    for (const player of players) {
+      const [stake] = player.purchases;
+      expect(stake?.market?.worths).toHaveLength(MARKET_ROUNDS + 1);
+      expect(stake?.value).toBe(stake?.market?.worths.at(-1));
+      const value = stake?.value as number;
+      expect(player.outcome).toMatchObject({
+        itemValue: value,
+        total: 100_000 - player.spent + value,
+        profit: value - player.spent,
+      });
+    }
+    const [first, second] = players;
+    expect(first?.outcome?.total).toBeGreaterThanOrEqual(second?.outcome?.total as number);
+    await checkBooks(roomId);
+  });
+
+  it('never knows a price before its round, anywhere', async () => {
+    const { roomId, match } = await openMarket();
+    const { db } = t.database;
+    const saved = () =>
+      db
+        .select({ round: schema.stakePrices.round })
+        .from(schema.stakePrices)
+        .innerJoin(matchItems, eq(schema.stakePrices.matchItemId, matchItems.id))
+        .where(eq(matchItems.matchId, match.id));
+    // What has not been drawn cannot leak through any screen, event, log or database query.
+    expect(await saved()).toEqual([]);
+    const next = matchOf(await finishStep(roomId, match));
+    expect((await saved()).map((row) => row.round)).toEqual([1, 1]);
+    await finishStep(roomId, next);
+    expect(Math.max(...(await saved()).map((row) => row.round))).toBe(2);
+  });
+
+  it('pays the current price once, however often someone clicks', async () => {
+    const { roomId, host, friend, match, market } = await openMarket();
+    const [mine] = market.stakes;
+    const moved = marketOf(matchOf(await finishStep(roomId, match)));
+    const stake = moved.stakes[0];
+    if (worthOf(stake) !== worthOf(mine)) {
+      await expect(sell(roomId, host, mine)).rejects.toMatchObject(
+        refused('The price has just changed. Look at the new price first.'),
+      );
+    }
+    await Promise.all(Array.from({ length: 5 }, () => sell(roomId, host, stake)));
+    const amount = worthOf(stake);
+    const after = await view(roomId, host);
+    expect(marketOf(after).stakes[0]?.sale).toEqual({ round: 1, amount });
+    expect(after.players[0]).toMatchObject({
+      earned: amount,
+      available: 100_000 - (match.players[0]?.spent as number) + amount,
+    });
+    await checkBooks(roomId);
+    await playToEnd(roomId, friend);
+    const { players } = await service.results(match.id, host.id);
+    const seller = players.find((p) => p.userId === host.id);
+    expect(seller?.purchases).toMatchObject([{ value: amount, market: { sale: { amount } } }]);
+    expect(seller?.outcome?.itemValue).toBe(amount);
+    const ledger = (await host.send('GET', `/api/me/ledger?matchId=${match.id}`)).body as Ledger;
+    expect(ledger.rows[0]).toMatchObject({ type: 'STAKE_SALE', change: amount });
+    await checkBooks(roomId);
+  });
+
+  it('lets only the owner sell, and only while the market is open', async () => {
+    const { roomId, host, friend, match, market } = await openMarket();
+    const [mine, theirs] = market.stakes;
+    const notYours = refused('That stake is not yours.');
+    await expect(sell(roomId, host, theirs)).rejects.toMatchObject(notYours);
+    await expect(sell(roomId, await newPlayer(), mine)).rejects.toMatchObject({
+      code: 'ROOM_NOT_FOUND',
+    });
+    const body = { matchItemId: mine?.id, worth: worthOf(mine) };
+    const forged = { ...body, userId: friend.id };
+    expect((await host.send('POST', `/api/rooms/${roomId}/sell`, forged)).status).toBe(400);
+    const late = Date.parse(match.dueAt as string);
+    await expect(
+      service.sell(
+        roomId,
+        host.id,
+        { matchItemId: body.matchItemId as string, worth: body.worth },
+        late,
+      ),
+    ).rejects.toMatchObject(refused('The prices are changing. Look at the new price first.'));
+    const paused = matchOf(await service.setPaused(roomId, host.id, true));
+    expect(paused.dueAt).toBeNull();
+    await expect(sell(roomId, host, mine)).rejects.toMatchObject(
+      refused('The host paused the market.'),
+    );
+    await service.advance(roomId, Date.now() + 9_999_999);
+    expect(marketOf(await view(roomId, host)).round).toBe(0);
+    await service.setPaused(roomId, host.id, false);
+    expect((await host.send('POST', `/api/rooms/${roomId}/sell`, body)).status).toBe(200);
+
+    const early = await startMatch();
+    await expect(
+      sell(early.roomId, early.host, { ...mine, id: early.match.item.id } as MarketStake),
+    ).rejects.toMatchObject(refused('The market is not open.'));
+  });
+
+  it('ends soon after everything is sold, and after one more round if the host closes it', async () => {
+    const sold = await openMarket();
+    for (const [index, player] of [sold.host, sold.friend].entries()) {
+      await sell(sold.roomId, player, sold.market.stakes[index]);
+    }
+    const quick = await view(sold.roomId, sold.host);
+    expect(Date.parse(quick.dueAt as string) - Date.now()).toBeLessThanOrEqual(INTERMISSION_MS);
+    expect((await finishStep(sold.roomId, quick)).status).toBe('COMPLETED');
+    await checkBooks(sold.roomId);
+
+    const closed = await openMarket();
+    const ending = matchOf(await service.end(closed.roomId, closed.host.id));
+    expect(ending).toMatchObject({ ending: true, dueAt: closed.match.dueAt });
+    expect((await finishStep(closed.roomId, ending)).status).toBe('COMPLETED');
+    const { players } = await service.results(closed.match.id, closed.host.id);
+    expect(players[0]?.purchases[0]?.market?.worths).toHaveLength(2);
+  });
+
+  it('waits for players after an outage, and opens paused if the auction was paused', async () => {
+    const { roomId, match } = await openMarket();
+    const late = Date.parse(match.dueAt as string) + OUTAGE_MS + 1;
+    const waited = matchOf(await service.advance(roomId, late));
+    expect(marketOf(waited).round).toBe(0);
+    expect(Date.parse(waited.dueAt as string)).toBe(late + RECOVERY_MS);
+    const again = matchOf(await service.recover(roomId, late + 60_000));
+    expect(Date.parse(again.dueAt as string)).toBe(late + 60_000 + RECOVERY_MS);
+
+    const other = await startMatch();
+    await bid(other.roomId, other.host, other.match.item, other.match.item.startingPrice);
+    await finishStep(other.roomId, other.match);
+    await service.setPaused(other.roomId, other.host.id, true);
+    const ended = await service.end(other.roomId, other.host.id);
+    expect(ended).toMatchObject({
+      status: 'PAUSED',
+      match: { dueAt: null, pausedRemainingMs: MARKET_ROUND_MS, ending: false },
+    });
+    const resumed = matchOf(await service.setPaused(other.roomId, other.host.id, false));
+    expect(marketOf(matchOf(await finishStep(other.roomId, resumed))).round).toBe(1);
+  });
+
+  it('keeps the shares of someone who leaves, and refuses to rewrite the market', async () => {
+    const { roomId, host, friend, match, market } = await openMarket();
+    await service.leave(roomId, host.id);
+    await expect(sell(roomId, host, market.stakes[0])).rejects.toMatchObject({
+      code: 'ROOM_NOT_FOUND',
+    });
+    await sell(roomId, friend, market.stakes[1]);
+    await finishStep(roomId, match);
+    const { db } = t.database;
+    await expect(db.update(schema.stakePrices).set({ worth: 1 })).rejects.toThrow();
+    await expect(db.delete(schema.marketNews)).rejects.toThrow();
+    await expect(db.update(schema.stakeSales).set({ amount: 1 })).rejects.toThrow();
+    await playToEnd(roomId, friend);
+    const { players } = await service.results(match.id, host.id);
+    expect(players.find((p) => p.userId === host.id)?.purchases).toHaveLength(1);
   });
 });
 
@@ -744,8 +917,17 @@ it('runs a whole match by itself over live connections', async () => {
   );
   expect(flood.filter((r: BidReply) => code(r) === 'RATE_LIMITED')).toHaveLength(5);
 
-  await vi.waitFor(() => expect(events.at(-1)?.type).toBe('auction_completed'), {
+  await vi.waitFor(() => expect(events.at(-1)?.type).toBe('market_opened'), {
     timeout: 13_000,
+    interval: 100,
+  });
+  const [stake] = events.at(-1)?.event.room.match?.market?.stakes ?? [];
+  await host.send('POST', `/api/rooms/${room.id}/sell`, {
+    matchItemId: stake?.id,
+    worth: stake?.worths[0],
+  });
+  await vi.waitFor(() => expect(events.at(-1)?.type).toBe('auction_completed'), {
+    timeout: 6_000,
     interval: 100,
   });
   const order = events
@@ -757,6 +939,8 @@ it('runs a whole match by itself over live connections', async () => {
     'bid_accepted',
     'timer_extended',
     'item_sold',
+    'market_opened',
+    'stake_sold',
     'auction_completed',
   ]);
   const [settled] = await t.database.db.select().from(matchItems).where(eq(matchItems.id, item.id));

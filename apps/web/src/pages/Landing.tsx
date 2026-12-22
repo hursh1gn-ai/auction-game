@@ -11,8 +11,8 @@ export function LandingPage() {
       <div className="space-y-6">
         <h1 className="text-4xl font-bold! sm:text-6xl">Outbid your friends, live.</h1>
         <p className="max-w-prose text-lg text-muted">
-          Real companies go under the hammer for made-up credits. Guess what each one is secretly
-          worth, buy low and finish with the most.
+          Win shares in real companies with made-up credits. Then watch a made-up stock market go
+          wild, sell at the right moment and finish with the most.
         </p>
         <div className="flex flex-wrap gap-3">
           <Link to="/signup" className={primaryButton}>

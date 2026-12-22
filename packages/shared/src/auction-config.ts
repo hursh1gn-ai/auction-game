@@ -24,7 +24,7 @@ export const auctionConfigSchema = z
     minParticipants: wholeNumber(2, 10).default(2),
     maxParticipants: wholeNumber(2, 10).default(10),
     startingBudget: creditsSchema.default(100_000),
-    /** Items priced below this start at this price instead. */
+    /** Stakes that would open below this start at this price instead. */
     minimumStartingPrice: creditsSchema.default(100),
     defaultBidIncrement: creditsSchema.default(100),
     timerSeconds: wholeNumber(5, 300).default(20),

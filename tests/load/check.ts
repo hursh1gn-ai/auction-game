@@ -29,7 +29,13 @@ const rules = {
       w.starting_budget <> sum(l.amount) filter (where l.type = 'MATCH_BUDGET_GRANT')
       or w.completed_spend <> coalesce(sum(l.amount) filter (where l.type = 'ITEM_PURCHASE'), 0)
       or w.reserved_amount <> coalesce(sum(l.amount) filter (where l.type = 'BID_RESERVATION'), 0)
-        - coalesce(sum(l.amount) filter (where l.type = 'BID_RESERVATION_RELEASE'), 0)`,
+        - coalesce(sum(l.amount) filter (where l.type = 'BID_RESERVATION_RELEASE'), 0)
+      or w.sale_income <> coalesce(sum(l.amount) filter (where l.type = 'STAKE_SALE'), 0)`,
+  'The market skipped a round for a stake that somebody bought': sql`
+    select i.id from match_items i join matches m on m.id = i.match_id
+    left join stake_prices p on p.match_item_id = i.id
+    where i.status = 'SOLD' group by i.id, m.market_round
+    having count(p.round) <> coalesce(m.market_round, 0)`,
   'A player spent more than their budget, or credits are still held after the match': sql`
     select id from wallets where completed_spend > starting_budget or reserved_amount <> 0`,
   "A player's purchases do not add up to what they spent": sql`

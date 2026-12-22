@@ -33,7 +33,9 @@ function YourRoom({ room }: { room: { id: string; name: string } }) {
       <h2 className="text-2xl break-words text-[#a9e9ff] sm:text-3xl">You are in {room.name}</h2>
       <p>
         {view.data?.match
-          ? `Item ${view.data.match.item.number} of ${view.data.match.itemCount} is up. Your place is kept.`
+          ? view.data.match.market
+            ? 'The market is open. Your place is kept.'
+            : `Item ${view.data.match.item.number} of ${view.data.match.itemCount} is up. Your place is kept.`
           : 'Your place is kept until the auction starts.'}
       </p>
       <div className="flex flex-wrap items-center gap-4">

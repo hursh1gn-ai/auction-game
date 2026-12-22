@@ -103,13 +103,25 @@ Moderators handle reports, mute and suspend players, and inspect rooms. Admins c
 the catalogue and publish an announcement. Nobody can act on themselves or on staff at their own level. Nothing here can
 change a bid, a sale or a finished match.
 
-## Secret values
+## Stakes and the made-up market
 
-When a match starts, `startMatch` draws a value and a hint range for every item with the system's secure random numbers and
-stores them with the frozen item copies. While the match runs, `toMatchItem` in `rooms/match.ts` sends the range only. The
-value leaves the server through the results alone, and those exist only once the match has finished. `rankPlayers` in
-`packages/auction-core` then adds up credits left and values. Matches from before this feature have no values, and their
-results show no places.
+When a match starts, `drawStake` in `packages/auction-core/src/market.ts` decides which percentage of each company is sold
+and what that is worth, from the credits in the room and the size of the company. The size is the catalogue's
+`starting_price`. Percentage, worth and opening bid are public and stored with the frozen item copies.
+
+After the last item `finishAuction` opens the market, if somebody bought something. `matches.market_round` counts how often
+the prices have moved, and `matches.next_item_at` says when they move next, so the match clock, pausing and recovery work as
+they do between items. News about the coming round is saved and shown while players wait. **A price is drawn with the
+system's secure random numbers in the transaction that also publishes it.** Until then it exists nowhere, so there is
+nothing that a screen, an event, a log or a database query could give away.
+
+A player can sell a whole stake at the current price with `POST /api/rooms/:id/sell`. The request names the price the player
+saw, and is refused if that is no longer the price. A sale, its ledger entry and the wallet change are one transaction, and
+the primary key of `stake_sales` allows one sale per stake. Prices, news and sales are append-only.
+
+The match ends after round five, one round after the host closes the market, or a few seconds after the last stake is sold.
+`rankPlayers` adds the credits left to what each stake brought in or is worth. Matches from before stakes have a hidden value
+per item or none at all, and their results still load.
 
 ## History and rematches
 

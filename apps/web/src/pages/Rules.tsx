@@ -1,3 +1,4 @@
+import { MARKET_ROUND_MS, MARKET_ROUNDS } from '@auction/core';
 import { auctionConfigSchema } from '@auction/shared';
 import { PageTitle, formatCredits } from '../components/ui.tsx';
 
@@ -10,11 +11,11 @@ const rules = [
     `Everyone starts with the same amount, usually ${formatCredits(defaults.startingBudget)}. Credits are fictional and cannot be bought or cashed out.`,
   ],
   [
-    'Guess what each company is worth',
-    'Every company has a secret value, drawn anew for each auction and never a real share price. You only see a range that it lies in.',
+    'Bid on shares',
+    'Each item is a part of a company, such as 6% of Nvidia. You see what it is worth today. The amount is drawn anew for each auction and is never a real share price.',
   ],
   [
-    'Bid on one item at a time',
+    'Raise the bid',
     `The first bid must meet the starting price. Each later bid must be at least ${formatCredits(defaults.defaultBidIncrement)} higher, and you cannot outbid yourself.`,
   ],
   [
@@ -27,11 +28,15 @@ const rules = [
   ],
   [
     'Highest bid buys it',
-    'When time runs out, the leader pays their bid and owns the item. If nobody bid, it stays unsold and nobody pays.',
+    'When time runs out, the leader pays their bid and owns the shares. If nobody bid, it stays unsold and nobody pays.',
+  ],
+  [
+    'Play the made-up market',
+    `After the last item, all prices move ${MARKET_ROUNDS} times, every ${MARKET_ROUND_MS / 1000} seconds. Silly news hints at what comes next, and is right about 4 times in 5. Sell when you like the price, or hold on until the end.`,
   ],
   [
     'Finish with the most',
-    'After the last item, all values are revealed. Pay less than a company is worth and you make a profit, pay more and you lose. The most credits left plus company value wins the game.',
+    'Shares you still hold count for their last price. The most credits left plus what your shares brought in wins the game.',
   ],
 ] as const;
 

@@ -8,8 +8,11 @@ const permanent: PgTable[] = [
   schema.auditLog,
   schema.bids,
   schema.ledgerEntries,
+  schema.marketNews,
   schema.ownerships,
   schema.roomEvents,
+  schema.stakePrices,
+  schema.stakeSales,
 ];
 
 /**

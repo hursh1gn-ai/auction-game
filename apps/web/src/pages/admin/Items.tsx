@@ -14,7 +14,7 @@ import { FieldsForm } from '../../components/FieldsForm.tsx';
 import { controlClass, Field, Form, TextArea } from '../../components/Form.tsx';
 import { Pager } from '../../components/Pager.tsx';
 import { SearchBox } from '../../components/SearchBox.tsx';
-import { formatCredits, PageTitle, primaryButton, textLink } from '../../components/ui.tsx';
+import { formatNumber, PageTitle, primaryButton, textLink } from '../../components/ui.tsx';
 import { pageFrom } from '../../pageFrom.ts';
 import { useStaffQuery } from './useStaffQuery.ts';
 import { Waiting } from './Waiting.tsx';
@@ -62,7 +62,8 @@ export function ItemsPage() {
                     <span className="text-muted">{item.category.name}</span>
                   </span>
                   <span className="text-muted">
-                    {formatCredits(item.startingPrice)}, {shortStatus(item.status)?.toLowerCase()}
+                    Size {formatNumber(item.startingPrice)},{' '}
+                    {shortStatus(item.status)?.toLowerCase()}
                   </span>
                 </Link>
               </li>
@@ -165,7 +166,8 @@ function ItemEditor({ item }: { item?: StaffItem }) {
               </div>
               <Field
                 name="startingPrice"
-                label="Starting price in credits"
+                label="Company size"
+                hint="From 2,000 for a small company to 10,000 for a giant. Players get a smaller percentage of a bigger company."
                 inputMode="numeric"
                 defaultValue={item?.startingPrice}
                 error={errors['startingPrice']}

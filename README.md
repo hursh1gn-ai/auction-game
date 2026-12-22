@@ -3,9 +3,9 @@
 A real-time multiplayer auction game played with fictional credits. The server is the auctioneer: it decides
 every bid, timer, budget and result, and the browser only shows state and sends commands.
 
-**Current milestone: M8, hardening.** People can gather in a room, chat, play a whole auction, watch others play, look back at
+**Current milestone: M8, hardening.** People can gather in a room, chat, bid on shares of companies, trade them in a made-up market, watch others play, look back at
 past matches and play again. Staff can handle reports, players, rooms and the catalogue. It has been tested with 50 rooms at
-once and has had a [security review](docs/security.md). It is not online anywhere yet. See
+once and has had a [security review](docs/security.md). See
 [the checklist](docs/requirements-checklist.md).
 
 ## Run it

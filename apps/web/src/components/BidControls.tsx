@@ -53,8 +53,13 @@ export function BidControls({
 
   const blocked = sending || !live || closing || leading || match.pausedRemainingMs !== null;
   const base = item.bids[0]?.amount ?? item.startingPrice;
-  /** One step up is the large button, so these are the bigger ones. */
-  const raises = [2, 5, 10].map((steps) => increment * steps);
+  /** About 2, 5 and 10% of what the stake is worth, in whole steps, so a few clicks get there. */
+  const raises = [2, 5, 10].map((steps) => {
+    const share = ((item.stake?.worth ?? 0) * steps) / 100;
+    return Math.max(steps, Math.round(share / increment)) * increment;
+  });
+  const overpriced =
+    item.stake && minimum > item.stake.worth ? ' The next bid is more than it is worth today.' : '';
   const note = refusal
     ? { text: refusal.message, color: 'text-bad' }
     : !live
@@ -66,8 +71,10 @@ export function BidControls({
           : minimum > available
             ? { text: 'The next bid is more than you have available.', color: 'text-gold' }
             : outbid
-              ? { text: '! You have been outbid.', color: 'text-gold' }
-              : { text: `You have ${formatCr(available)} available to bid.`, color: '' };
+              ? { text: `! You have been outbid.${overpriced}`, color: 'text-gold' }
+              : overpriced
+                ? { text: overpriced.trim(), color: 'text-gold' }
+                : { text: `You have ${formatCr(available)} available to bid.`, color: '' };
 
   return (
     <div className="space-y-2.5 md:space-y-3">

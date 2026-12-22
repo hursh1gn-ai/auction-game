@@ -10,6 +10,7 @@ import {
   type RoomPreview,
   type RoomSettings,
   type RoomView,
+  type SellStake,
   startBlockers,
 } from '@auction/shared';
 import {
@@ -42,6 +43,7 @@ import {
   recoverMatch,
   rejectBid,
   resumeMatch,
+  sell,
   type Room,
   skipItem,
   startMatch,
@@ -206,7 +208,7 @@ export function createRoomService({ db }: Database, publish: Publish) {
     const { itemCount } = config;
     const available = await countEligibleItems(tx, config);
     if (itemCount > available) {
-      const message = `Only ${available} ${available === 1 ? 'item fits' : 'items fit'} this category and budget.`;
+      const message = `Only ${available} ${available === 1 ? 'item is' : 'items are'} in this category.`;
       throw new AppError(400, 'INVALID_INPUT', message, { 'config.itemCount': message });
     }
   }
@@ -628,6 +630,13 @@ export function createRoomService({ db }: Database, publish: Publish) {
       change(roomId, async (tx, room) => {
         await requireHost(tx, room, userId);
         return skipItem(tx, room, matchItemId, Date.now());
+      }),
+
+    /** `receivedAt` is when the server first saw the request, before any waiting. */
+    sell: (roomId: string, userId: string, stake: SellStake, receivedAt = Date.now()) =>
+      change(roomId, async (tx, room) => {
+        await requireSeat(tx, room, userId);
+        return sell(tx, room, userId, stake, receivedAt);
       }),
 
     end: (roomId: string, userId: string) =>

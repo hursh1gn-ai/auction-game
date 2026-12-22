@@ -26,6 +26,7 @@ export const errorCodes = [
   'NOT_READY',
   'NOT_IN_PROGRESS',
   'ITEM_HAS_BIDS',
+  'NOT_FOR_SALE',
   'CHAT_OFF',
   'CHAT_MUTED',
   'SPECTATORS_OFF',

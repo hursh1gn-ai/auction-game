@@ -29,7 +29,7 @@ Also changed:
 - Every address needs a session, apart from health checks and the sign-in forms, and every staff address refuses players. The
   test reads the list of addresses from the server, so new ones are included.
 - Outsiders cannot read or change a room, and a player ID sent by a browser is never trusted.
-- Secret company values are in no room view, bid list, event, staff page or other answer before the match has finished.
+- Future share prices do not exist before their round: each is drawn in the transaction that publishes it. See `docs/architecture.md`.
 - Simultaneous bids, repeated requests, late bids and settling twice.
 - SQL injection: all values are parameters. Script injection: React escapes all text, and the page only runs its own scripts.
 - Requests and live connections from other sites are refused.

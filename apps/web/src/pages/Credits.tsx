@@ -21,6 +21,7 @@ const reasons: Record<Ledger['rows'][number]['type'], string> = {
   ITEM_PURCHASE: 'Bought',
   MATCH_ADJUSTMENT: 'Correction by an admin',
   MATCH_REFUND: 'Refund',
+  STAKE_SALE: 'Sold your shares',
 };
 
 export function CreditsPage() {

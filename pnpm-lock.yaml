@@ -107,6 +107,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@auction/core':
+        specifier: workspace:*
+        version: link:../../packages/auction-core
       '@auction/shared':
         specifier: workspace:*
         version: link:../../packages/shared

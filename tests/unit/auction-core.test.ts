@@ -2,7 +2,6 @@ import {
   availableCredits,
   deadlineAfterPause,
   deadlineAfterRestart,
-  drawHiddenValue,
   judgeBid,
   judgeDeadline,
   minimumNextBid,
@@ -120,33 +119,8 @@ describe('time', () => {
   });
 });
 
-describe('secret values', () => {
-  it.each([1, 7, 100, 450, 2_500, 9_500, 1_000_000_000])(
-    'stay inside the hint for a starting price of %i, at any place in it',
-    (startingPrice) => {
-      const places = [];
-      for (let n = 0; n < 2_000; n++) {
-        const { value, low, high } = drawHiddenValue(startingPrice, Math.random);
-        expect(low).toBeGreaterThan(0);
-        // Never a hint that is lower than the value could be.
-        expect(low).toBeGreaterThanOrEqual(startingPrice / 2);
-        expect(low).toBeLessThan(high);
-        expect(value).toBeGreaterThanOrEqual(low);
-        expect(value).toBeLessThanOrEqual(high);
-        expect(Number.isInteger(value)).toBe(true);
-        places.push((value - low) / (high - low));
-      }
-      expect(Math.min(...places)).toBeLessThan(0.1);
-      expect(Math.max(...places)).toBeGreaterThan(0.9);
-    },
-  );
-
-  it('can make a company worth less or more than its starting price', () => {
-    expect(drawHiddenValue(1_000, () => 0).value).toBe(500);
-    expect(drawHiddenValue(1_000, () => 0.999_999).value).toBe(3_000);
-  });
-
-  it('rank players by credits left plus value, and let ties share a place', () => {
+describe('results', () => {
+  it('ranks players by credits left plus value, and lets ties share a place', () => {
     const ranked = rankPlayers([
       { id: 'ann', creditsLeft: 100, itemValue: 0 },
       { id: 'bob', creditsLeft: 20, itemValue: 150 },

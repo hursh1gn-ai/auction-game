@@ -11,8 +11,8 @@ export const matchItemSchema = z.object({
   number: z.int(),
   startingPrice: z.int(),
   snapshot: itemSnapshotSchema,
-  /** A hint about the secret value. Null in matches from before items had one. */
-  valueHint: z.object({ low: z.int(), high: z.int() }).nullable(),
+  /** The part of the company that is for sale. Null in matches from before there were stakes. */
+  stake: z.object({ percent: z.int(), worth: z.int() }).nullable(),
 });
 
 export const bidViewSchema = z.object({
@@ -35,10 +35,49 @@ export const matchPlayerSchema = z.object({
   startingBudget: z.int(),
   spent: z.int(),
   reserved: z.int(),
+  /** From selling stakes after the auction. Part of what is available. */
+  earned: z.int(),
   available: z.int(),
   itemsWon: z.int(),
 });
 export type MatchPlayer = z.infer<typeof matchPlayerSchema>;
+
+const ownedStakeSchema = z.object({
+  percent: z.int(),
+  /** What the stake was worth at the auction, then after each round that has happened. */
+  worths: z.array(z.int()).min(1),
+  /** Set once the owner has sold it. `round` is the latest round that had happened by then. */
+  sale: z.object({ round: z.int(), amount: z.int() }).nullable(),
+});
+
+/** The made-up stock market that opens after the last item. It never holds a future price. */
+export const marketViewSchema = z.object({
+  /** How many times the prices have moved. */
+  round: z.int(),
+  rounds: z.int(),
+  /** About the coming move. It is usually right, but not always. */
+  news: z.array(
+    z.object({ matchItemId: z.uuid(), kind: z.enum(['GOOD', 'BAD']), headline: z.string() }),
+  ),
+  stakes: z.array(
+    ownedStakeSchema.extend({
+      /** The match item it was bought as. */
+      id: z.uuid(),
+      snapshot: itemSnapshotSchema,
+      ownerId: z.uuid(),
+      paid: z.int(),
+    }),
+  ),
+});
+export type MarketView = z.infer<typeof marketViewSchema>;
+export type MarketStake = MarketView['stakes'][number];
+
+export const sellStakeSchema = z.strictObject({
+  matchItemId: z.uuid(),
+  /** The price the player saw, so that nobody sells at one they did not agree to. */
+  worth: z.int().positive(),
+});
+export type SellStake = z.infer<typeof sellStakeSchema>;
 
 export const matchViewSchema = z.object({
   id: z.uuid(),
@@ -50,10 +89,15 @@ export const matchViewSchema = z.object({
     bids: z.array(bidViewSchema),
     minimumNextBid: z.int(),
   }),
-  /** When the item closes or, between items, when the next one opens. Null while paused. */
+  /** Null during the auction. */
+  market: marketViewSchema.nullable(),
+  /**
+   * When the item closes, when the next one opens or, in the market, when the prices move. Null
+   * while paused.
+   */
   dueAt: z.iso.datetime().nullable(),
   pausedRemainingMs: z.int().nullable(),
-  /** The match finishes after this item. */
+  /** The auction ends after this item or, in the market, the match ends after this round. */
   ending: z.boolean(),
   players: z.array(matchPlayerSchema),
 });
@@ -89,8 +133,11 @@ export const bidReplySchema = z.discriminatedUnion('ok', [
 ]);
 export type BidReply = z.infer<typeof bidReplySchema>;
 
-/** Only for finished matches, because it gives the secret value away. */
-export const revealedItemSchema = matchItemSchema.extend({ value: z.int().nullable() });
+/** Only for finished matches. */
+export const finishedItemSchema = matchItemSchema.extend({
+  /** What it brought in or is worth at the end. Null in matches from before items had a value. */
+  value: z.int().nullable(),
+});
 
 export const matchResultsSchema = z.object({
   matchId: z.uuid(),
@@ -100,13 +147,19 @@ export const matchResultsSchema = z.object({
   /** The winner comes first. */
   players: z.array(
     matchPlayerSchema.extend({
-      purchases: z.array(revealedItemSchema.extend({ price: z.int() })),
+      purchases: z.array(
+        finishedItemSchema.extend({
+          price: z.int(),
+          /** Null in matches from before there were stakes. */
+          market: ownedStakeSchema.nullable(),
+        }),
+      ),
       /** Null in matches from before items had a value. */
       outcome: z
         .object({
           place: z.int(),
           itemValue: z.int(),
-          /** Credits left plus the value of the items. */
+          /** Credits left after the auction, plus the value of the items. */
           total: z.int(),
           /** Value of the items minus what they cost. */
           profit: z.int(),
@@ -114,8 +167,8 @@ export const matchResultsSchema = z.object({
         .nullable(),
     }),
   ),
-  unsold: z.array(revealedItemSchema),
+  unsold: z.array(finishedItemSchema),
   /** The match ended before these came up. */
-  notOffered: z.array(revealedItemSchema),
+  notOffered: z.array(finishedItemSchema),
 });
 export type MatchResults = z.infer<typeof matchResultsSchema>;

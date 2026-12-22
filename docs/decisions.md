@@ -53,22 +53,25 @@ The owner approved the build plan, with this stack and these rules, on 22 Decemb
 
 ### Added in M4 and M5
 
-| Decision                                                                        | Reason                                                                                                  |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Bids travel over the live connection                                            | It is the fastest path, and the answer returns the same way                                             |
-| A bid counts from the moment it reaches the server                              | Waiting behind other bids should not make it late                                                       |
-| The leader cannot raise their own bid                                           | It could only cost them more                                                                            |
-| 4 seconds between items                                                         | Time to see who won. The specification gives no length                                                  |
-| Everyone sees everyone's remaining credits                                      | They can be worked out from the public bids anyway                                                      |
-| Items nobody could afford at the starting budget are not chosen                 | They could never sell                                                                                   |
-| Someone who leaves a match cannot return, and their bid stands                  | Otherwise leaving would be a way to take a bid back                                                     |
-| An absent player keeps their seat until the match ends                          | A lost connection should not cost anyone the game                                                       |
-| A match everyone has left for 10 minutes ends, and the open bid is released     | Finished sales stand                                                                                    |
-| Resuming gives at least 5 seconds                                               | Nobody should lose an item because play resumed with an instant left                                    |
-| At most 15 bids per person every 5 seconds                                      | Far more than a person needs, and it limits scripts                                                     |
-| Every company has a secret value, drawn anew for each match                     | Chosen by the owner, so that players can make a profit or a loss. It is made up and never a share price |
-| The most credits left plus company value wins, and ties share the place         | Credits kept are worth as much as credits won                                                           |
-| Values run from half to three times the starting price, and players see a range | The range is the only clue. The value has the same chance to be anywhere in it                          |
+| Decision                                                                             | Reason                                                                                           |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| Bids travel over the live connection                                                 | It is the fastest path, and the answer returns the same way                                      |
+| A bid counts from the moment it reaches the server                                   | Waiting behind other bids should not make it late                                                |
+| The leader cannot raise their own bid                                                | It could only cost them more                                                                     |
+| 4 seconds between items                                                              | Time to see who won. The specification gives no length                                           |
+| Everyone sees everyone's remaining credits                                           | They can be worked out from the public bids anyway                                               |
+| Someone who leaves a match cannot return, and their bid stands                       | Otherwise leaving would be a way to take a bid back                                              |
+| An absent player keeps their seat until the match ends                               | A lost connection should not cost anyone the game                                                |
+| A match everyone has left for 10 minutes ends, and the open bid is released          | Finished sales stand                                                                             |
+| Resuming gives at least 5 seconds                                                    | Nobody should lose an item because play resumed with an instant left                             |
+| At most 15 bids per person every 5 seconds                                           | Far more than a person needs, and it limits scripts                                              |
+| Players bid on a percentage of a company, and its worth today is public              | Chosen by the owner. With secret values players paid about three times what companies were worth |
+| All stakes together are worth about as much as all credits together                  | Nobody has to overpay to get something. Checked with simulated games                             |
+| After the auction a made-up market moves the prices 5 times, every 15 seconds        | Chosen by the owner. A made-up market works for every company and needs no outside service       |
+| News is silly and is right 4 times in 5                                              | The companies are real, so no headline may be something that could happen                        |
+| Players can sell a whole stake between rounds, but not buy                           | It gives them a decision to make in every round, without starting a second auction               |
+| The host can close the market, but the prices still move once more                   | The host is a player too, and must not stop at their own best moment                             |
+| The most credits left plus what the shares brought in wins, and ties share the place | Credits kept are worth as much as credits won                                                    |
 
 ### Added in M6
 

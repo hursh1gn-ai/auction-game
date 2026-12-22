@@ -270,8 +270,10 @@ export const matches = pgTable('matches', {
   nextItemAt: timestamp('next_item_at', { withTimezone: true }),
   /** Set while paused: how long the open item, or the break between items, had left. */
   pausedRemainingMs: integer('paused_remaining_ms'),
-  /** The host asked to finish after the current item. */
+  /** The host asked to finish after the current item, or after the current market round. */
   ending: boolean('ending').notNull().default(false),
+  /** How many times the made-up market has moved. Null until it opens, after the last item. */
+  marketRound: integer('market_round'),
   startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
   completedAt: timestamp('completed_at', { withTimezone: true }),
 });
@@ -303,9 +305,12 @@ export const matchItems = pgTable(
     openedAt: timestamp('opened_at', { withTimezone: true }),
     closedAt: timestamp('closed_at', { withTimezone: true }),
     soldPrice: bigint('sold_price', { mode: 'number' }),
-    /** Secret until the match is over. Null in matches from before items had a value. */
+    /** The percentage of the company that is sold. Null in matches from before there were stakes. */
+    stakePercent: integer('stake_percent'),
+    /** What the stake is worth when it is auctioned. Everyone can see it. */
+    stakeWorth: bigint('stake_worth', { mode: 'number' }),
+    /** These three are only set in matches from before there were stakes. */
     hiddenValue: bigint('hidden_value', { mode: 'number' }),
-    /** The hint that players see. */
     valueLow: bigint('value_low', { mode: 'number' }),
     valueHigh: bigint('value_high', { mode: 'number' }),
   },
@@ -318,6 +323,10 @@ export const matchItems = pgTable(
     check(
       'match_items_value_in_hint',
       sql`(${t.hiddenValue} is null and ${t.valueLow} is null and ${t.valueHigh} is null) or (${t.valueLow} > 0 and ${t.hiddenValue} between ${t.valueLow} and ${t.valueHigh})`,
+    ),
+    check(
+      'match_items_stake_whole',
+      sql`(${t.stakePercent} is null) = (${t.stakeWorth} is null) and (${t.stakePercent} is null or (${t.stakePercent} between 1 and 100 and ${t.stakeWorth} > 0))`,
     ),
     check('match_items_sold_has_price', sql`(${t.status} = 'SOLD') = (${t.soldPrice} is not null)`),
   ],
@@ -359,6 +368,8 @@ export const wallets = pgTable(
     startingBudget: bigint('starting_budget', { mode: 'number' }).notNull(),
     completedSpend: bigint('completed_spend', { mode: 'number' }).notNull().default(0),
     reservedAmount: bigint('reserved_amount', { mode: 'number' }).notNull().default(0),
+    /** From selling stakes. The market opens after the last bid, so it never pays for one. */
+    saleIncome: bigint('sale_income', { mode: 'number' }).notNull().default(0),
   },
   (t) => [
     unique('wallets_match_user_unique').on(t.matchId, t.userId),
@@ -367,6 +378,7 @@ export const wallets = pgTable(
       'wallets_never_overdrawn',
       sql`${t.completedSpend} >= 0 and ${t.reservedAmount} >= 0 and ${t.completedSpend} + ${t.reservedAmount} <= ${t.startingBudget}`,
     ),
+    check('wallets_sale_income_not_negative', sql`${t.saleIncome} >= 0`),
   ],
 );
 
@@ -377,6 +389,7 @@ export const ledgerType = pgEnum('ledger_type', [
   'ITEM_PURCHASE',
   'MATCH_ADJUSTMENT',
   'MATCH_REFUND',
+  'STAKE_SALE',
 ]);
 
 /** Every change to a wallet. Rows are never changed or removed; a database trigger enforces it. */
@@ -422,6 +435,52 @@ export const ownerships = pgTable(
   },
   (t) => [index('ownerships_match_user_idx').on(t.matchId, t.userId)],
 );
+
+/**
+ * What each sold stake is worth after each round of the made-up market. A row is only written when
+ * its round happens, so there is never a future price to leak. Rows are never changed.
+ */
+export const stakePrices = pgTable(
+  'stake_prices',
+  {
+    matchItemId: uuid('match_item_id')
+      .notNull()
+      .references(() => matchItems.id),
+    round: integer('round').notNull(),
+    worth: bigint('worth', { mode: 'number' }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.matchItemId, t.round] }),
+    check('stake_prices_positive', sql`${t.round} > 0 and ${t.worth} > 0`),
+  ],
+);
+
+export const newsKind = pgEnum('news_kind', ['GOOD', 'BAD']);
+
+/** Made-up news, shown while players wait for the round it is about. Rows are never changed. */
+export const marketNews = pgTable(
+  'market_news',
+  {
+    matchItemId: uuid('match_item_id')
+      .notNull()
+      .references(() => matchItems.id),
+    round: integer('round').notNull(),
+    kind: newsKind('kind').notNull(),
+    headline: text('headline').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.matchItemId, t.round] })],
+);
+
+/** Stakes that their owner sold back to the market. Each can be sold once. Rows are never changed. */
+export const stakeSales = pgTable('stake_sales', {
+  matchItemId: uuid('match_item_id')
+    .primaryKey()
+    .references(() => ownerships.matchItemId),
+  /** The latest round that had happened, so its price is what the owner got. */
+  round: integer('round').notNull(),
+  amount: bigint('amount', { mode: 'number' }).notNull(),
+  soldAt: timestamp('sold_at', { withTimezone: true }).notNull(),
+});
 
 export const chatMessages = pgTable(
   'chat_messages',

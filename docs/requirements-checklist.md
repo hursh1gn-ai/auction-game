@@ -49,28 +49,28 @@ milestone shown.
 
 ## Other required work
 
-| Requirement                                                                     | Milestone                                                                                             |
-| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Responsive screens, visible focus, labels, reduced motion                       | Done, `tests/e2e/screens.spec.ts`                                                                     |
-| Item copies frozen when a match starts                                          | Done, `tests/integration/match.test.ts`                                                               |
-| Read-only spectators                                                            | Done, `tests/integration/moderation.test.ts`                                                          |
-| Append-only ledger with idempotency keys                                        | Done, `tests/integration/match.test.ts`                                                               |
-| Pause, resume, skip, cancel and early end                                       | Done, `tests/integration/match.test.ts`                                                               |
-| Active matches recovered after a server restart                                 | Done, `tests/integration/match.test.ts`                                                               |
-| Match history, purchases, unsold items, rematch                                 | Done, `tests/integration/match.test.ts`, `tests/e2e/match.spec.ts`                                    |
-| Secret company values, profit or loss, and places at the end                    | Done, `tests/unit/auction-core.test.ts`, `tests/integration/match.test.ts`, `tests/e2e/match.spec.ts` |
-| Rate limits on bids                                                             | Done, `tests/integration/match.test.ts`                                                               |
-| Sound and notification settings, data export and deletion (blocking is done)    | Not built                                                                                             |
-| Room chat with rate limits, muting, blocking and reports                        | Done, `tests/integration/moderation.test.ts`                                                          |
-| Moderator and admin roles, with a permanent log of every action                 | Done, `tests/integration/moderation.test.ts`                                                          |
-| Admin: players, reports, rooms, items, categories, announcement                 | Done, `tests/integration/moderation.test.ts`, `tests/e2e/moderation.spec.ts`                          |
-| Admin: picture upload and review, CSV import, configuration page, error figures | Not built                                                                                             |
-| Second factor for staff                                                         | Not built. A recent sign-in is required                                                               |
-| Security review                                                                 | Done, `docs/security.md`, `tests/integration/security.test.ts`                                        |
-| Load test with 50 rooms, bids answered within 500 ms                            | Done, `tests/load`, results in `docs/operations.md`                                                   |
-| Backups                                                                         | Partial. A restore was practised by hand. Automatic backups need a host                               |
-| Database user with limited rights                                               | Done, `database/src/runtime-access.ts`, used by the load test                                         |
-| Error tracking, response time figures and product statistics                    | Not built. Structured logs only                                                                       |
-| HTTPS, domain, staging and production environments                              | A free test version runs on Render and Neon. No own domain or staging copy yet                        |
+| Requirement                                                                          | Milestone                                                                                       |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| Responsive screens, visible focus, labels, reduced motion                            | Done, `tests/e2e/screens.spec.ts`                                                               |
+| Item copies frozen when a match starts                                               | Done, `tests/integration/match.test.ts`                                                         |
+| Read-only spectators                                                                 | Done, `tests/integration/moderation.test.ts`                                                    |
+| Append-only ledger with idempotency keys                                             | Done, `tests/integration/match.test.ts`                                                         |
+| Pause, resume, skip, cancel and early end                                            | Done, `tests/integration/match.test.ts`                                                         |
+| Active matches recovered after a server restart                                      | Done, `tests/integration/match.test.ts`                                                         |
+| Match history, purchases, unsold items, rematch                                      | Done, `tests/integration/match.test.ts`, `tests/e2e/match.spec.ts`                              |
+| Stakes in companies, a made-up market with news, selling, profit or loss, and places | Done, `tests/unit/market.test.ts`, `tests/integration/match.test.ts`, `tests/e2e/match.spec.ts` |
+| Rate limits on bids                                                                  | Done, `tests/integration/match.test.ts`                                                         |
+| Sound and notification settings, data export and deletion (blocking is done)         | Not built                                                                                       |
+| Room chat with rate limits, muting, blocking and reports                             | Done, `tests/integration/moderation.test.ts`                                                    |
+| Moderator and admin roles, with a permanent log of every action                      | Done, `tests/integration/moderation.test.ts`                                                    |
+| Admin: players, reports, rooms, items, categories, announcement                      | Done, `tests/integration/moderation.test.ts`, `tests/e2e/moderation.spec.ts`                    |
+| Admin: picture upload and review, CSV import, configuration page, error figures      | Not built                                                                                       |
+| Second factor for staff                                                              | Not built. A recent sign-in is required                                                         |
+| Security review                                                                      | Done, `docs/security.md`, `tests/integration/security.test.ts`                                  |
+| Load test with 50 rooms, bids answered within 500 ms                                 | Done, `tests/load`, results in `docs/operations.md`                                             |
+| Backups                                                                              | Partial. A restore was practised by hand. Automatic backups need a host                         |
+| Database user with limited rights                                                    | Done, `database/src/runtime-access.ts`, used by the load test                                   |
+| Error tracking, response time figures and product statistics                         | Not built. Structured logs only                                                                 |
+| HTTPS, domain, staging and production environments                                   | A free test version runs on Render and Neon. No own domain or staging copy yet                  |
 
 Deferred until after M8: tournaments, computer bidders, blind and reverse auctions, draft mode, trading and voice chat.

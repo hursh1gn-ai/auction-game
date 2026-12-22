@@ -22,12 +22,12 @@ const smallestBid = (page: Page) =>
 const item = (page: Page) => page.getByRole('region', { name: 'Item' });
 
 test('two people play a whole match', async ({ browser }) => {
-  test.setTimeout(75_000);
+  test.setTimeout(110_000);
   const { host, friend } = await startMatch(browser, 'Two items', {
     'Seconds for each item': '12',
     'Number of items': '2',
   });
-  await expect(item(friend.page)).toContainText(/Secretly worth [\d,]+ to [\d,]+/);
+  await expect(item(friend.page)).toContainText(/\d+% of .+Worth today [\d,]+ CR/);
   await smallestBid(host.page).click();
   await expect(bidPanel(host.page)).toContainText('You have the highest bid.');
   await expect(smallestBid(host.page)).toBeDisabled();
@@ -59,11 +59,26 @@ test('two people play a whole match', async ({ browser }) => {
   await expect(bidPanel(friend.page)).toContainText('Nobody bought this one.');
 
   for (const { page } of [host, friend]) {
+    await expect(page.getByText(/^Market, round 1 of 5/)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('region', { name: 'Market' })).toContainText(/(Good|Bad) sign/);
+    await expectGoodPage(page);
+  }
+  await expect(friend.page.getByText('You bought nothing')).toBeVisible();
+  await expect(friend.page.getByRole('button', { name: /^Sell/ })).toHaveCount(0);
+  // The prices move by themselves, for both players at once.
+  await expect(friend.page.getByText(/^Market, round 2 of 5/)).toBeVisible({ timeout: 20_000 });
+  const shares = host.page.getByRole('region', { name: 'Your shares' });
+  await shares.getByRole('button', { name: /^Sell now: .+ for [\d,]+ CR$/ }).click();
+  await expect(shares).toContainText(/Sold for [\d,]+/);
+  await expect(friend.page.getByText(`${host.username}, sold for`)).toBeVisible();
+
+  for (const { page } of [host, friend]) {
     await expect(page.getByText('The auction is over.')).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText('Paid 70,000')).toBeVisible();
-    // 70,000 is more than any company can be worth.
-    await expect(page.getByText(/^Worth [\d,]+\. Loss [\d,]+$/)).toBeVisible();
-    await expect(page.getByText(/^Winner: /)).toContainText('100,000 credits in total');
+    await expect(page.getByText('Paid 70,000', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText(/^Sold for [\d,]+\. (Profit [\d,]+|Loss [\d,]+|Even)$/),
+    ).toBeVisible();
+    await expect(page.getByText(/^Winner: /)).toContainText('credits in total');
     await expect(page.getByRole('heading', { name: 'Unsold' })).toBeVisible();
     await expectGoodPage(page);
   }

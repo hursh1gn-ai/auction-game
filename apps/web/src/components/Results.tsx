@@ -14,6 +14,7 @@ import { useMe } from '../useMe.ts';
 import { Avatar } from './Avatar.tsx';
 import { ItemImage } from './ItemImage.tsx';
 import { Pager } from './Pager.tsx';
+import { PriceLine, Profit } from './Stakes.tsx';
 import {
   Failure,
   formatCredits,
@@ -27,16 +28,6 @@ import {
   primaryButton,
   secondaryButton,
 } from './ui.tsx';
-
-/** Says "profit" or "loss" in words, so the colour is not the only sign. */
-function Profit({ amount }: { amount: number }) {
-  if (amount === 0) return <span>Even</span>;
-  return (
-    <span className={amount < 0 ? 'text-bad' : 'text-good'}>
-      {amount < 0 ? 'Loss' : 'Profit'} {formatNumber(Math.abs(amount))}
-    </span>
-  );
-}
 
 function PlayerResult({
   player,
@@ -62,7 +53,7 @@ function PlayerResult({
         </h2>
         <p className="w-full text-muted sm:w-auto">
           Spent <strong className="text-text">{formatNumber(player.spent)}</strong>, kept{' '}
-          <strong className="text-text">{formatNumber(player.available)}</strong>
+          <strong className="text-text">{formatNumber(player.available - player.earned)}</strong>
         </p>
       </div>
       {outcome && (
@@ -74,7 +65,7 @@ function PlayerResult({
             </dd>
           </div>
           <div>
-            <dt className="text-sm text-muted">Companies are worth</dt>
+            <dt className="text-sm text-muted">Shares brought in</dt>
             <dd className="text-2xl font-bold sm:text-3xl tabular-nums">
               {formatNumber(outcome.itemValue)}
             </dd>
@@ -91,20 +82,27 @@ function PlayerResult({
         <p className="text-muted">Bought nothing.</p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
-          {player.purchases.map(({ id, snapshot, price, value }) => (
+          {player.purchases.map(({ id, snapshot, price, value, market }) => (
             <li key={id} className="flex items-center gap-3">
               <ItemImage item={snapshot} className="w-20! rounded-lg" />
-              <div className="min-w-0">
-                <p className="font-semibold">{snapshot.name}</p>
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">
+                  {market && `${market.percent}% of `}
+                  {snapshot.name}
+                </p>
                 <p className="text-gold">
                   {value === null ? formatCredits(price) : `Paid ${formatNumber(price)}`}
                 </p>
                 {value !== null && (
                   <p className="text-sm">
-                    Worth {formatNumber(value)}. <Profit amount={value - price} />
+                    {market?.sale ? 'Sold for' : 'Worth'} {formatNumber(value)}.{' '}
+                    <Profit amount={value - price} />
                   </p>
                 )}
               </div>
+              {market && market.worths.length > 1 && (
+                <PriceLine worths={market.worths} paid={price} rounds={market.worths.length - 1} />
+              )}
             </li>
           ))}
         </ul>
@@ -202,9 +200,12 @@ function BidLog({ matchId }: { matchId: string }) {
 }
 
 function summarise({ roomName, completedAt, players }: MatchResults) {
-  const lines = players.map(({ displayName, purchases, spent, available, outcome }) => {
-    const items = purchases.map((p) => `${p.snapshot.name} (${formatNumber(p.price)})`);
-    const line = `${displayName}: ${items.join(', ') || 'nothing'}. Spent ${formatNumber(spent)}, kept ${formatNumber(available)}.`;
+  const lines = players.map(({ displayName, purchases, spent, available, earned, outcome }) => {
+    const items = purchases.map(
+      (p) =>
+        `${p.market ? `${p.market.percent}% of ` : ''}${p.snapshot.name} (${formatNumber(p.price)})`,
+    );
+    const line = `${displayName}: ${items.join(', ') || 'nothing'}. Spent ${formatNumber(spent)}, kept ${formatNumber(available - earned)}.`;
     if (!outcome) return line;
     const { place, total, profit } = outcome;
     return `${place}. ${line} Total ${formatNumber(total)}, ${profit < 0 ? 'loss' : 'profit'} ${formatNumber(Math.abs(profit))}.`;

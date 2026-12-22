@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto';
 import {
   availableCredits,
   deadlineAfterPause,
@@ -6,7 +5,7 @@ import {
   INTERMISSION_MS,
   judgeBid,
   judgeDeadline,
-  drawHiddenValue,
+  drawStake,
   minimumNextBid,
   rankPlayers,
   type OpenItem,
@@ -27,9 +26,20 @@ import {
   type MatchView,
   type PlaceBid,
   type RoomEventType,
+  type SellStake,
 } from '@auction/shared';
-import { and, asc, count, desc, eq, lte, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ne, sql } from 'drizzle-orm';
 import { AppError } from '../errors.ts';
+import {
+  advanceMarket,
+  loadMarketView,
+  loadStakes,
+  moveMarketDeadline,
+  openMarket,
+  secureRandom,
+  sellStake,
+  valueOf,
+} from './market.ts';
 
 const {
   bids,
@@ -47,8 +57,8 @@ const {
 
 export type Transaction = Parameters<Parameters<Database['db']['transaction']>[0]>[0];
 export type Room = typeof rooms.$inferSelect;
-type Match = typeof matches.$inferSelect;
-type MatchItem = typeof matchItems.$inferSelect;
+export type Match = typeof matches.$inferSelect;
+export type MatchItem = typeof matchItems.$inferSelect;
 
 export interface Change {
   type: RoomEventType;
@@ -72,11 +82,10 @@ const toRules = (config: AuctionConfig): Rules => ({
 });
 const rulesOf = (match: Match) => toRules(auctionConfigSchema.parse(match.config));
 
-/** Items a match with these settings could sell. Nobody could afford the ones left out. */
+/** Items a match with these settings could sell. */
 const isEligible = (config: AuctionConfig) =>
   and(
     eq(catalogueItems.status, 'PUBLISHED'),
-    lte(catalogueItems.startingPrice, config.startingBudget),
     config.categorySlug ? eq(categories.slug, config.categorySlug) : undefined,
   );
 
@@ -129,9 +138,6 @@ async function requireWallet(tx: Transaction, matchId: string, userId: string) {
   return wallet;
 }
 
-/** Unlike Math.random, nobody can work out the next number from earlier ones. */
-const secureRandom = () => randomInt(2 ** 32) / 2 ** 32;
-
 export async function startMatch(
   tx: Transaction,
   room: Room,
@@ -157,16 +163,22 @@ export async function startMatch(
   if (!match) throw new Error('The match was not created');
   await tx.insert(matchItems).values(
     chosen.map(({ item, category }, index) => {
-      const startingPrice = Math.max(item.startingPrice, config.minimumStartingPrice);
-      const { value, low, high } = drawHiddenValue(startingPrice, secureRandom);
+      const { percent, worth, openingBid } = drawStake({
+        // In the catalogue the price stands for the size of the company.
+        size: item.startingPrice,
+        players: playerIds.length,
+        itemCount: config.itemCount,
+        budget: config.startingBudget,
+        minimumOpeningBid: config.minimumStartingPrice,
+        random: secureRandom,
+      });
       return {
         matchId: match.id,
         catalogueItemId: item.id,
         sequenceNumber: index + 1,
-        startingPrice,
-        hiddenValue: value,
-        valueLow: low,
-        valueHigh: high,
+        startingPrice: openingBid,
+        stakePercent: percent,
+        stakeWorth: worth,
         snapshot: {
           slug: item.slug,
           name: item.name,
@@ -422,6 +434,10 @@ async function completeMatch(tx: Transaction, room: Room, match: Match, now: num
 export async function advanceMatch(tx: Transaction, room: Room, now: number): Promise<Change[]> {
   if (room.status !== 'IN_PROGRESS') return [];
   const match = await requireMatch(tx, room);
+  if (match.marketRound !== null) {
+    const { changes, over } = await advanceMarket(tx, match, now);
+    return over ? [...changes, await completeMatch(tx, room, match, now)] : changes;
+  }
   const item = await findOpenItem(tx, match.id);
   if (item?.deadlineAt) {
     const due = judgeDeadline(item.deadlineAt.getTime(), now);
@@ -431,7 +447,23 @@ export async function advanceMatch(tx: Transaction, room: Room, now: number): Pr
   }
   if (match.nextItemAt && now < match.nextItemAt.getTime()) return [];
   const opened = match.ending ? [] : await openNextItem(tx, match, now);
+  return opened.length > 0 ? opened : finishAuction(tx, room, match, now);
+}
+
+/** After the last item: the market, or the end if nobody bought anything. */
+async function finishAuction(tx: Transaction, room: Room, match: Match, now: number) {
+  const opened = await openMarket(tx, room, match, now);
   return opened.length > 0 ? opened : [await completeMatch(tx, room, match, now)];
+}
+
+export async function sell(
+  tx: Transaction,
+  room: Room,
+  userId: string,
+  stake: SellStake,
+  now: number,
+): Promise<Change[]> {
+  return sellStake(tx, room, await requireMatch(tx, room), userId, stake, now);
 }
 
 async function moveDeadline(tx: Transaction, item: MatchItem, deadline: number, reason: string) {
@@ -446,7 +478,13 @@ async function moveDeadline(tx: Transaction, item: MatchItem, deadline: number, 
 /** Runs once per running match when the server starts, so players have time to come back. */
 export async function recoverMatch(tx: Transaction, room: Room, now: number): Promise<Change[]> {
   if (room.status !== 'IN_PROGRESS') return [];
-  const item = await findOpenItem(tx, (await requireMatch(tx, room)).id);
+  const match = await requireMatch(tx, room);
+  if (match.marketRound !== null && match.nextItemAt) {
+    const due = match.nextItemAt.getTime();
+    const later = deadlineAfterRestart(due, now);
+    return later === due ? [] : [await moveMarketDeadline(tx, match, later)];
+  }
+  const item = await findOpenItem(tx, match.id);
   if (!item?.deadlineAt) return [];
   const before = item.deadlineAt.getTime();
   const after = deadlineAfterRestart(before, now);
@@ -517,7 +555,10 @@ export async function skipItem(
   return [await settleItem(tx, match, item, now, 'skipped')];
 }
 
-/** The open item still finishes normally, because the host may be bidding too. */
+/**
+ * The open item, or the current market round, still finishes normally, because the host is a player
+ * too and must not be able to stop at the moment that suits them best.
+ */
 export async function endMatch(
   tx: Transaction,
   room: Room,
@@ -526,7 +567,7 @@ export async function endMatch(
 ): Promise<Change[]> {
   const match = await requireMatch(tx, room);
   const item = await findOpenItem(tx, match.id);
-  if (!item) return [await completeMatch(tx, room, match, now)];
+  if (!item && match.marketRound === null) return finishAuction(tx, room, match, now);
   if (match.ending) return [];
   await tx.update(matches).set({ ending: true }).where(eq(matches.id, match.id));
   return [{ type: 'auction_ending', payload: { userId } }];
@@ -562,6 +603,7 @@ async function loadPlayers(tx: Transaction, match: Match): Promise<MatchPlayer[]
       startingBudget: wallets.startingBudget,
       spent: wallets.completedSpend,
       reserved: wallets.reservedAmount,
+      earned: wallets.saleIncome,
       itemsWon: sql<number>`(select count(*)::int from ${ownerships} where ${ownerships.matchId} = ${wallets.matchId} and ${ownerships.userId} = ${wallets.userId})`,
     })
     .from(wallets)
@@ -577,19 +619,18 @@ async function loadPlayers(tx: Transaction, match: Match): Promise<MatchPlayer[]
     avatarKey: avatarKeySchema.catch('star').parse(avatarKey),
     connected: active && disconnectedAt === null,
     left: leftAt !== null,
-    available: availableCredits(row),
+    available: availableCredits(row) + row.earned,
   }));
 }
 
-/** Goes to players during the match, so it must never hold the secret value. */
 const toMatchItem = (item: MatchItem) => ({
   id: item.id,
   number: item.sequenceNumber,
   startingPrice: item.startingPrice,
   snapshot: itemSnapshotSchema.parse(item.snapshot),
-  valueHint:
-    item.valueLow !== null && item.valueHigh !== null
-      ? { low: item.valueLow, high: item.valueHigh }
+  stake:
+    item.stakePercent !== null && item.stakeWorth !== null
+      ? { percent: item.stakePercent, worth: item.stakeWorth }
       : null,
 });
 
@@ -634,6 +675,7 @@ export async function loadMatchView(tx: Transaction, room: Room): Promise<MatchV
         rulesOf(match),
       ),
     },
+    market: await loadMarketView(tx, match),
     dueAt: (item.deadlineAt ?? match.nextItemAt)?.toISOString() ?? null,
     pausedRemainingMs: match.pausedRemainingMs,
     ending: match.ending,
@@ -665,17 +707,31 @@ export async function loadResults(tx: Transaction, matchId: string): Promise<Mat
     .leftJoin(ownerships, eq(ownerships.matchItemId, matchItems.id))
     .where(eq(matchItems.matchId, matchId))
     .orderBy(asc(matchItems.sequenceNumber));
-  const reveal = (item: MatchItem) => ({ ...toMatchItem(item), value: item.hiddenValue });
+  const stakes = new Map((await loadStakes(tx, matchId)).map((stake) => [stake.item.id, stake]));
+  /** Older matches had secret values instead of stakes, and the oldest had neither. */
+  const finished = (item: MatchItem) => {
+    const stake = stakes.get(item.id);
+    return {
+      ...toMatchItem(item),
+      value: stake ? valueOf(stake) : (item.stakeWorth ?? item.hiddenValue),
+    };
+  };
   const withStatus = (status: MatchItem['status']) =>
-    items.filter(({ item }) => item.status === status).map(({ item }) => reveal(item));
-  const hasValues = items.every(({ item }) => item.hiddenValue !== null);
+    items.filter(({ item }) => item.status === status).map(({ item }) => finished(item));
+  const hasValues = items.every(({ item }) => finished(item).value !== null);
+  const marketOf = (item: MatchItem) => {
+    const stake = stakes.get(item.id);
+    return stake ? { percent: stake.percent, worths: stake.worths, sale: stake.sale } : null;
+  };
   const players = (await loadPlayers(tx, match)).map((player) => {
     const purchases = items.flatMap(({ item, ownerId, price }) =>
-      ownerId === player.userId && price !== null ? [{ ...reveal(item), price }] : [],
+      ownerId === player.userId && price !== null
+        ? [{ ...finished(item), price, market: marketOf(item) }]
+        : [],
     );
     return {
       player: { ...player, purchases },
-      creditsLeft: player.available,
+      creditsLeft: player.available - player.earned,
       itemValue: purchases.reduce((sum, { value }) => sum + (value ?? 0), 0),
     };
   });

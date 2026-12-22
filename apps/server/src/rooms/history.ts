@@ -91,7 +91,12 @@ export async function listBids(db: Db, matchId: string, page: number): Promise<B
   };
 }
 
-const ADDS = new Set(['MATCH_BUDGET_GRANT', 'BID_RESERVATION_RELEASE', 'MATCH_REFUND']);
+const ADDS = new Set([
+  'MATCH_BUDGET_GRANT',
+  'BID_RESERVATION_RELEASE',
+  'MATCH_REFUND',
+  'STAKE_SALE',
+]);
 
 /** Only ever the reader's own entries: there is no way to ask for someone else's. */
 export async function listLedger(

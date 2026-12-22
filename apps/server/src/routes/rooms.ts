@@ -3,6 +3,7 @@ import {
   ledgerQuerySchema,
   pageQuerySchema,
   roomSettingsSchema,
+  sellStakeSchema,
 } from '@auction/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -127,6 +128,7 @@ export function registerRoomRoutes(
   action('POST', 'skip', itemInput, (id, userId, { matchItemId }) =>
     rooms.skip(id, userId, matchItemId),
   );
+  action('POST', 'sell', sellStakeSchema, (id, userId, stake) => rooms.sell(id, userId, stake));
   action('POST', 'end', null, (id, userId) => rooms.end(id, userId));
 
   app.get('/api/matches/:matchId/results', async (request, reply) => {

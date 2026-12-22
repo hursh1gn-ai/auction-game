@@ -44,6 +44,7 @@ export const ledgerTypes = [
   'ITEM_PURCHASE',
   'MATCH_ADJUSTMENT',
   'MATCH_REFUND',
+  'STAKE_SALE',
 ] as const;
 /** The signed-in player's own credit changes, newest first. */
 export const ledgerSchema = pageOf(
