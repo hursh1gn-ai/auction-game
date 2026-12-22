@@ -1,0 +1,5 @@
+pnpm-lock.yaml
+database/migrations
+dist
+test-results
+playwright-report

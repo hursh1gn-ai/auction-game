@@ -1,0 +1,47 @@
+{
+  "name": "auction-game",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @auction/server --filter @auction/web run dev",
+    "build": "pnpm --filter @auction/web run build",
+    "start": "node --env-file-if-exists=.env apps/server/src/index.ts",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:generate": "drizzle-kit generate --config database/drizzle.config.ts",
+    "db:migrate": "node --env-file-if-exists=.env database/src/migrate.ts",
+    "db:seed": "node --env-file-if-exists=.env database/src/seed.ts",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/web/tsconfig.json",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --project integration",
+    "test:e2e": "pnpm run build && playwright test",
+    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test:unit"
+  },
+  "devDependencies": {
+    "@auction/database": "workspace:*",
+    "@auction/server": "workspace:*",
+    "@auction/shared": "workspace:*",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "drizzle-orm": "^0.45.4",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "pg": "^8.23.1",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}
