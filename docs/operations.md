@@ -22,16 +22,17 @@ migration that has run anywhere else. The server does not migrate on startup; ru
 [Neon](https://neon.com/docs/introduction/plans). Checked on 22 December 2026: neither needs a card. Render's own free
 database is not used, because it is deleted after 30 days.
 
-1. Make a Neon project in **AWS US East 2 (Ohio)** and copy its connection string, with connection pooling off.
+1. Make a Neon project in **AWS Asia Pacific (Singapore)** and copy its connection string, with connection pooling off.
 2. In Render, choose **New > Blueprint**, pick this repository, and paste the connection string as `DATABASE_URL`.
 
-For friends in Europe or Asia, choose Frankfurt or Singapore in both places, and change `region` in `render.yaml` first.
+If players are mostly in Europe or America, choose Frankfurt or Ohio in both places, and change `region` in `render.yaml` first.
 
 What the free plans mean for players:
 
 - The game sleeps after 15 minutes with nobody connected. The next visitor waits about a minute.
 - Render may restart it at any time. A running auction carries on by itself.
 - It stops for the rest of the month after 750 hours on Render, or 100 compute hours or 5 GB of traffic on Neon.
+- Neon may delete a free database that nobody has used for 90 days.
 - Password reset does not work, because no email service is connected.
 - It is slow but playable. With the server held to a tenth of a processor and 512 MB here, three rooms of four ran without
   mistakes: 95% of bids were answered within 345 ms, and signing up took one to three seconds. The internet adds to that.
