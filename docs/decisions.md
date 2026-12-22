@@ -93,6 +93,14 @@ The owner approved the build plan, with this stack and these rules, on 22 Decemb
 | Admins cannot demote each other in the app                                  | One stolen account could otherwise lock out the rest. The command line can     |
 | Credit corrections (MATCH_ADJUSTMENT) have no screen                        | Nothing needs them yet, and they are easy to misuse                            |
 
+### Added in M8
+
+| Decision                                                               | Reason                                                                                      |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Too many wrong passwords pause sign-in for that account for 15 minutes | Stops guessing from many addresses, at the cost that someone can cause the pause on purpose |
+| At most 10 open tabs per player                                        | Far more than anyone needs                                                                  |
+| The server runs as a limited database user                             | A flaw in the server then cannot rewrite bids or credits                                    |
+
 ## Open
 
 Confirm before public launch: theme, teams or simple collections, scoring, public rooms, guest accounts, item source,

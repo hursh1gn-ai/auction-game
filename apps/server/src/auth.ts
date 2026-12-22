@@ -16,9 +16,17 @@ interface AuthOptions {
   /** Null when no email can be sent, which turns password reset off. */
   mailer: Mailer | null;
   log: FastifyBaseLogger;
+  /** Every session of this person has just ended. */
+  onPasswordReset: (userId: string) => void;
 }
 
-export function createAuth({ config, database: { db }, mailer, log }: AuthOptions) {
+export function createAuth({
+  config,
+  database: { db },
+  mailer,
+  log,
+  onPasswordReset,
+}: AuthOptions) {
   const { origin } = new URL(config.APP_URL);
   return betterAuth({
     baseURL: origin,
@@ -46,6 +54,7 @@ export function createAuth({ config, database: { db }, mailer, log }: AuthOption
       maxPasswordLength: 128,
       resetPasswordTokenExpiresIn: 60 * 60,
       revokeSessionsOnPasswordReset: true,
+      onPasswordReset: async ({ user }) => onPasswordReset(user.id),
       ...(mailer && {
         sendResetPassword: async ({ user, token }) => {
           // The token follows # so that it never reaches server logs or other sites.

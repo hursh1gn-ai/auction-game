@@ -143,6 +143,11 @@ export function useRoom(roomId: string, userId: string) {
       if (reason === 'io server disconnect') socket.connect();
     });
     socket.on('connect_error', (error) => {
+      if (error.message === 'TOO_MANY_TABS') {
+        const refusal = 'The game is open in too many tabs. Close some, then reload this page.';
+        setState((now) => ({ ...now, refusal }));
+        return;
+      }
       setState((now) => ({ ...now, connection: 'reconnecting' }));
       if (error.message === 'NOT_SIGNED_IN') {
         void queryClient.invalidateQueries({ queryKey: meQuery.queryKey });

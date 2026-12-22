@@ -5,3 +5,7 @@ packages:
 
 onlyBuiltDependencies:
   - esbuild
+
+# drizzle-kit pulls in an old esbuild with a known flaw in its development server.
+overrides:
+  '@esbuild-kit/core-utils>esbuild': ^0.25.0

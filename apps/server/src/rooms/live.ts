@@ -1,4 +1,4 @@
-import type { Server as HttpServer } from 'node:http';
+import type { IncomingMessage, Server as HttpServer } from 'node:http';
 import {
   type BidReply,
   type ChatReply,
@@ -12,13 +12,14 @@ import { Server, type Socket } from 'socket.io';
 import { z } from 'zod';
 import type { Auth } from '../auth.ts';
 import { AppError } from '../errors.ts';
-import { createRateLimiter } from '../rate-limit.ts';
+import { addressOf, createRateLimiter } from '../rate-limit.ts';
 import type { Chat } from './chat.ts';
 import { createMatchClock } from './clock.ts';
 import { type Change, rejectBid } from './match.ts';
 import type { RoomService } from './service.ts';
 
 const OFFLINE_DELAY_MS = 2_000;
+const MAX_TABS = 10;
 const joinChannelSchema = z.object({ roomId: z.uuid() });
 const roomChannel = (roomId: string) => `room:${roomId}`;
 /** Players only. Spectators do not get the chat. */
@@ -28,6 +29,7 @@ const userChannel = (userId: string) => `user:${userId}`;
 interface LiveOptions {
   server: HttpServer;
   origin: string;
+  trustedHops: number;
   auth: Auth;
   chat: Chat;
   log: FastifyBaseLogger;
@@ -47,20 +49,32 @@ type LiveSocket = Socket<
  * The live connection. It delivers room state and takes bids, where speed matters most. Every
  * other change to a room uses the HTTP API.
  */
-export function createLive({ server, origin, auth, chat, log }: LiveOptions) {
+export function createLive({ server, origin, trustedHops, auth, chat, log }: LiveOptions) {
+  const warn = (what: string) => (key: string) => log.warn({ key }, `too many ${what}`);
+  const limitConnections = createRateLimiter(300, 60_000, warn('connections from one address'));
+  const mayConnect = (request: IncomingMessage) => {
+    // Browsers send cookies with live connections from any site, so other sites are refused here.
+    if (request.headers.origin !== origin) return false;
+    try {
+      limitConnections(addressOf(request, trustedHops));
+      return true;
+    } catch {
+      return false;
+    }
+  };
   const io = new Server(server, {
     path: '/api/live-socket',
     serveClient: false,
     // Browsers always name the page behind a WebSocket, but not behind the polling fallback.
     transports: ['websocket'],
     maxHttpBufferSize: 16 * 1024,
-    // Browsers send cookies with live connections from any site, so other sites are refused here.
-    allowRequest: (request, done) => done(null, request.headers.origin === origin),
+    allowRequest: (request, done) => done(null, mayConnect(request)),
   });
   let stopping = false;
   let clock: ReturnType<typeof createMatchClock> | undefined;
-  const limitBids = createRateLimiter(15, 5_000);
+  const limitBids = createRateLimiter(15, 5_000, warn('bids from one player'));
   const limitChat = createRateLimiter(5, 10_000);
+  const limitJoins = createRateLimiter(30, 10_000, warn('room requests from one player'));
 
   async function findUserId(socket: Socket) {
     const session = await auth.api.getSession({
@@ -73,6 +87,8 @@ export function createLive({ server, origin, auth, chat, log }: LiveOptions) {
     findUserId(socket).then(
       (userId) => {
         if (!userId) return next(new Error('NOT_SIGNED_IN'));
+        const tabs = io.sockets.adapter.rooms.get(userChannel(userId))?.size ?? 0;
+        if (tabs >= MAX_TABS) return next(new Error('TOO_MANY_TABS'));
         (socket.data as SocketData).userId = userId;
         next();
       },
@@ -154,6 +170,7 @@ export function createLive({ server, origin, auth, chat, log }: LiveOptions) {
           }
           const { roomId } = request.data;
           try {
+            limitJoins(userId);
             await recovered();
             await rooms.view(roomId, userId);
             // Joining before the snapshot is read means no change can fall between the two.
@@ -255,16 +272,23 @@ export function createLive({ server, origin, auth, chat, log }: LiveOptions) {
             tidying = false;
           });
       }, 5_000);
-      const recheck = setInterval(() => {
-        for (const socket of io.sockets.sockets.values()) {
-          findUserId(socket).then(
-            (userId) => {
-              if (!userId) socket.disconnect(true);
-            },
-            (error: unknown) => log.error({ err: error }, 'could not re-check a live connection'),
-          );
+      let rechecking = false;
+      /** One at a time, so that checking hundreds of players never holds up a bid. */
+      const recheckAll = async () => {
+        if (rechecking) return;
+        rechecking = true;
+        try {
+          for (const socket of [...io.sockets.sockets.values()]) {
+            if (stopping) return;
+            if (socket.connected && !(await findUserId(socket))) socket.disconnect(true);
+          }
+        } catch (error) {
+          log.error({ err: error }, 'could not re-check the live connections');
+        } finally {
+          rechecking = false;
         }
-      }, 60_000);
+      };
+      const recheck = setInterval(() => void recheckAll(), 60_000);
       return async () => {
         stopping = true;
         matchClock.stop();

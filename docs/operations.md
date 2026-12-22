@@ -27,8 +27,20 @@ No host is chosen, and nothing has been deployed. The steps on any Node.js host 
 
 Run one server process only. Several need shared coordination that is not built.
 
+## Database user
+
+Run migrations as the owner of the database, and the game as a user that can do less:
+
+```sql
+create role auction_app login password 'choose-a-long-random-one';
+```
+
+Then run `pnpm db:grant auction_app` as the owner, and again after every migration. Put `auction_app` in the server's
+`DATABASE_URL`. It cannot change tables, or rewrite bids, credits, sales, events or the staff log.
+
 ## Before launch
 
+- Read the known risks in the [security review](security.md).
 - Connect an email service by writing another `Mailer` in `apps/server/src/mailer.ts`, then verify email addresses.
 - Set `TRUSTED_PROXY_HOPS` to the host's number of proxies. Too high lets players dodge rate limits by faking an address,
   and too low makes everyone share one limit.
@@ -41,9 +53,35 @@ previous version too. If data is damaged, restore the backup.
 ## Backup and restore
 
 ```bash
-pg_dump --format=custom --no-owner --file=auction.dump "$DATABASE_URL"
+pg_dump --format=custom --no-owner --no-privileges --file=auction.dump "$DATABASE_URL"
 pg_restore --no-owner --exit-on-error --dbname="$EMPTY_DATABASE_URL" auction.dump
 ```
 
-Restore into a new, empty database, check it, then point `DATABASE_URL` at it. In production, turn on the host's
-automatic backups and practise a restore before launch.
+Restore into a new, empty database, run `pnpm db:migrate` and `pnpm db:grant` on it, check it, then point `DATABASE_URL` at
+it. Backups hold email addresses and open sessions, so keep them encrypted and private.
+
+This was practised on 22 December 2026. A backup was taken while five auctions were running and restored into an empty
+database. A server started on the copy picked up all five auctions and finished them, and the records had no mistakes. That
+backup was tiny, so time a restore with real data. Turn on the host's automatic backups before launch.
+
+## Load test
+
+`pnpm test:load` plays 50 whole auctions at once against a real server on a throwaway database, then checks every sale,
+balance and bid in the records. `--players 10` fills the rooms, and `--crash` kills the server in the middle. Only run it on
+your own computer. It needs a database user that may create databases and users.
+
+Results from 22 December 2026, with players, server and database sharing one machine with 4 processors, and so without
+internet delay:
+
+|                                                      | 50 rooms of 4        | 50 rooms of 10       | 50 rooms of 4, server killed             |
+| ---------------------------------------------------- | -------------------- | -------------------- | ---------------------------------------- |
+| Bids answered                                        | 14,867               | 21,003               | 9,826                                    |
+| 95% of bids answered within (target 500 ms)          | 26 ms                | 192 ms               | 32 ms                                    |
+| Slowest bid                                          | 89 ms                | 623 ms               | 327 ms                                   |
+| 95% back after a lost connection within (target 5 s) | 1.5 s                | 1.7 s                | 7.9 s, with the server away for over 3 s |
+| Server load                                          | 44% of one processor | 80% of one processor | not measured                             |
+| Server memory                                        | 267 MB               | 331 MB               | 280 MB                                   |
+| Mistakes in the records                              | none                 | none                 | none                                     |
+
+One server process uses one processor, so about 50 full rooms is close to its limit on this machine. Beyond that, make bids
+cheaper or build support for several processes.

@@ -10,6 +10,7 @@ import {
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Auth } from '../auth.ts';
 import { AppError, parseInput } from '../errors.ts';
+import { createRateLimiter } from '../rate-limit.ts';
 import type { Live } from '../rooms/live.ts';
 import { forwardCookies, toHeaders } from '../session.ts';
 
@@ -38,6 +39,13 @@ const knownErrors: Record<string, KnownError> = {
 };
 
 export function registerAuthRoutes(app: FastifyInstance, auth: Auth, live: Live) {
+  // Better Auth limits each address. These also stop an attack on one account from many addresses.
+  // They count the same whether or not the account exists, so they reveal nothing.
+  const limitSignIn = createRateLimiter(20, 15 * 60_000, () =>
+    app.log.warn('too many sign-in attempts for one account'),
+  );
+  const limitResets = createRateLimiter(5, 60 * 60_000);
+
   /**
    * Passes validated input to Better Auth over its HTTP handler, which applies its rate limits and
    * origin checks. Only the paths used below are reachable, and session tokens in its answers are
@@ -96,30 +104,34 @@ export function registerAuthRoutes(app: FastifyInstance, auth: Auth, live: Live)
       image,
     });
   });
-  app.post('/api/auth/sign-in', (request, reply) =>
-    callAuth(request, reply, '/sign-in/email', parseInput(signInSchema, request.body)),
-  );
+  app.post('/api/auth/sign-in', async (request, reply) => {
+    const input = parseInput(signInSchema, request.body);
+    limitSignIn(input.email);
+    return callAuth(request, reply, '/sign-in/email', input);
+  });
   app.post('/api/auth/sign-out', async (request, reply) => {
     const session = await auth.api.getSession({ headers: toHeaders(request) });
     const result = await callAuth(request, reply, '/sign-out');
     if (session) live.disconnectUser(session.user.id);
     return result;
   });
-  app.post('/api/auth/request-password-reset', (request, reply) =>
-    callAuth(
-      request,
-      reply,
-      '/request-password-reset',
-      parseInput(requestResetSchema, request.body),
-    ),
-  );
+  app.post('/api/auth/request-password-reset', async (request, reply) => {
+    const input = parseInput(requestResetSchema, request.body);
+    limitResets(input.email);
+    return callAuth(request, reply, '/request-password-reset', input);
+  });
   app.post('/api/auth/reset-password', (request, reply) =>
     callAuth(request, reply, '/reset-password', parseInput(resetPasswordSchema, request.body)),
   );
-  app.post('/api/auth/change-password', (request, reply) =>
-    callAuth(request, reply, '/change-password', {
-      ...parseInput(changePasswordSchema, request.body),
+  app.post('/api/auth/change-password', async (request, reply) => {
+    const input = parseInput(changePasswordSchema, request.body);
+    const session = await auth.api.getSession({ headers: toHeaders(request) });
+    const result = await callAuth(request, reply, '/change-password', {
+      ...input,
       revokeOtherSessions: true,
-    }),
-  );
+    });
+    // This browser has a new session and reconnects. The others cannot.
+    if (session) live.disconnectUser(session.user.id);
+    return result;
+  });
 }

@@ -3,9 +3,10 @@
 A real-time multiplayer auction game played with fictional credits. The server is the auctioneer: it decides
 every bid, timer, budget and result, and the browser only shows state and sends commands.
 
-**Current milestone: M7, moderation.** People can gather in a room, chat, play a whole auction, watch others play, look back
-at past matches and play again. Staff can handle reports, mute or suspend players, inspect rooms and manage the catalogue.
-See [the checklist](docs/requirements-checklist.md).
+**Current milestone: M8, hardening.** People can gather in a room, chat, play a whole auction, watch others play, look back at
+past matches and play again. Staff can handle reports, players, rooms and the catalogue. It has been tested with 50 rooms at
+once and has had a [security review](docs/security.md). It is not online anywhere yet. See
+[the checklist](docs/requirements-checklist.md).
 
 ## Run it
 
@@ -53,6 +54,8 @@ Roles are `player`, `moderator` and `admin`. This command is also the way back i
 | `pnpm check`            | Formatting, lint, types and unit tests                                                         |
 | `pnpm test:integration` | Database tests, each run in its own temporary database                                         |
 | `pnpm test:e2e`         | Browser tests. First run `pnpm exec playwright install chromium`                               |
+| `pnpm test:load`        | Plays 50 auctions at once on a throwaway database. Takes about four minutes                    |
+| `pnpm db:grant <user>`  | Lets a database user run the game and nothing more                                             |
 | `pnpm db:generate`      | Writes a new migration after `database/src/schema.ts` changes                                  |
 | `pnpm db:down`          | Stops PostgreSQL and keeps its data                                                            |
 
@@ -78,9 +81,9 @@ The integration tests need a database user that may create databases. The Docker
 - `packages/auction-core`: the auction rules, with no network, database or clock
 - `packages/shared`: data shapes and validation used by both
 - `database`: tables, migrations and demo data
-- `tests`: unit, integration and browser tests
+- `tests`: unit, integration, browser and load tests
 - `docs`: [architecture](docs/architecture.md), [decisions](docs/decisions.md),
-  [operations](docs/operations.md) and [requirements](docs/requirements-checklist.md)
+  [operations](docs/operations.md), [security](docs/security.md) and [requirements](docs/requirements-checklist.md)
 
 ## Known limits
 
@@ -92,4 +95,4 @@ The integration tests need a database user that may create databases. The Docker
 - The CI workflow has not run yet, because the code is not on GitHub.
 - `pnpm db:up` has not been tested. Development so far used PostgreSQL 16 without Docker.
 
-Next: M8, hardening: load tests, a security review and practised backups.
+Next: choose a host and an email service, then put a test version online. See [operations](docs/operations.md).
