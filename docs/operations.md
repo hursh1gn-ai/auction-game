@@ -37,7 +37,11 @@ What the free plans mean for players:
 - It is slow but playable. With the server held to a tenth of a processor and 512 MB here, three rooms of four ran without
   mistakes: 95% of bids were answered within 345 ms, and signing up took one to three seconds. The internet adds to that.
 
-After the first deployment, check in Render's log that `remoteAddress` shows your own public address, also when a request
+It runs at <https://auction-game-7hqz.onrender.com>. On 22 December 2026 two test players signed up there, joined a private
+room and finished a one-item auction, with bids shown after about 340 ms. The right public address was recorded for a sign-up
+that carried a made-up `X-Forwarded-For` header.
+
+After deploying to a new place, check in the log that `remoteAddress` shows your own public address, also when a request
 carries a made-up `X-Forwarded-For` header. If not, correct `TRUSTED_PROXY_HOPS`.
 
 To make an admin, run `pnpm staff:set-role` on your computer with `DATABASE_URL` set to the Neon address.
