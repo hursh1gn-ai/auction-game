@@ -41,6 +41,9 @@ It runs at <https://auction-game-7hqz.onrender.com>. On 22 December 2026 two tes
 room and finished a one-item auction, with bids shown after about 340 ms. The right public address was recorded for a sign-up
 that carried a made-up `X-Forwarded-For` header.
 
+Render does not follow new commits by itself, because the service was made from the repository's public address. After a push,
+open the service in Render and choose **Manual Deploy > Deploy latest commit**.
+
 After deploying to a new place, check in the log that `remoteAddress` shows your own public address, also when a request
 carries a made-up `X-Forwarded-For` header. If not, correct `TRUSTED_PROXY_HOPS`.
 
