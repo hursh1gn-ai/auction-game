@@ -92,7 +92,6 @@ The integration tests need a database user that may create databases. The Docker
 - Email addresses are not verified, so an account can be created with someone else's address.
 - Item pictures cannot be uploaded, and items cannot be imported from a file.
 - Staff sign in with a password only. There is no second factor.
-- The CI workflow has not run yet, because the code is not on GitHub.
 - `pnpm db:up` has not been tested. Development so far used PostgreSQL 16 without Docker.
 
 Next: put a free test version online. See [operations](docs/operations.md).

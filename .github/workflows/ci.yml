@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, fix-browser-tests]
   pull_request:
 
 permissions:
@@ -38,3 +38,6 @@ jobs:
       - run: pnpm test:integration
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+      - name: Show what the pages looked like
+        if: failure()
+        run: find test-results -name error-context.md -exec cat {} +

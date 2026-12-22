@@ -22,6 +22,8 @@ test('create an account, sign out, reset the password and sign in again', async 
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  // The page being left also has an email field.
+  await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
   await page.getByLabel('Email').fill(email);
   await page.getByRole('button', { name: 'Send reset link' }).click();
   await expect(page.getByText('a reset link is on its way')).toBeVisible();
