@@ -80,7 +80,7 @@ The integration tests need a database user that may create databases. The Docker
 - `apps/server`: Fastify server
 - `packages/auction-core`: the auction rules, with no network, database or clock
 - `packages/shared`: data shapes and validation used by both
-- `database`: tables, migrations and demo data
+- `database`: tables, migrations and the starter catalogue
 - `tests`: unit, integration, browser and load tests
 - `docs`: [architecture](docs/architecture.md), [decisions](docs/decisions.md),
   [operations](docs/operations.md), [security](docs/security.md) and [requirements](docs/requirements-checklist.md)

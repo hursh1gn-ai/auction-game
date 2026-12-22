@@ -14,7 +14,7 @@ seconds. It refuses to start with missing or invalid settings and names the ones
 Change `database/src/schema.ts`, run `pnpm db:generate --name what_changed`, read the SQL and commit it. Never edit a
 migration that has run anywhere else. The server does not migrate on startup; run `pnpm db:migrate` as its own step.
 
-`pnpm db:seed` adds demo data and refuses to run when `NODE_ENV` is `production`.
+`pnpm db:seed` adds the starter catalogue, or resets its items, and refuses to run when `NODE_ENV` is `production`.
 
 ## Free test version
 

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { INTERMISSION_MS, MIN_RESUME_MS, OUTAGE_MS, RECOVERY_MS } from '@auction/core';
-import { schema, seedDemoCatalogue } from '@auction/database';
+import { schema, seedCatalogue } from '@auction/database';
 import { createRoomService, GRACE } from '@auction/server/rooms';
 import {
   auctionConfigSchema,
@@ -25,7 +25,7 @@ let t: TestApp;
 let service: ReturnType<typeof createRoomService>;
 beforeAll(async () => {
   t = await createTestApp();
-  await seedDemoCatalogue(t.database);
+  await seedCatalogue(t.database);
   // The same rules on the same database, with the time passed in by the test. Matches here use the
   // longest timer, so the app's own clock never gets there first.
   service = createRoomService(t.database, () => {});

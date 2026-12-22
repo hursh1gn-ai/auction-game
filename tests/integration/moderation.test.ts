@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
-import { schema, seedDemoCatalogue } from '@auction/database';
+import { schema, seedCatalogue } from '@auction/database';
 import { createRoomService } from '@auction/server/rooms';
 import {
   type AuditEntry,
@@ -29,7 +29,7 @@ let t: TestApp;
 let service: ReturnType<typeof createRoomService>;
 beforeAll(async () => {
   t = await createTestApp();
-  await seedDemoCatalogue(t.database);
+  await seedCatalogue(t.database);
   service = createRoomService(t.database, () => {});
 });
 afterAll(() => t?.close());

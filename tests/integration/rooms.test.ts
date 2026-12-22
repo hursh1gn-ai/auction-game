@@ -1,4 +1,4 @@
-import { schema, seedDemoCatalogue } from '@auction/database';
+import { schema, seedCatalogue } from '@auction/database';
 import {
   auctionConfigSchema,
   type JoinChannelReply,
@@ -17,7 +17,7 @@ const { roomEvents, roomMembers, rooms, users } = schema;
 let t: TestApp;
 beforeAll(async () => {
   t = await createTestApp();
-  await seedDemoCatalogue(t.database);
+  await seedCatalogue(t.database);
 });
 afterAll(() => t?.close());
 
@@ -77,8 +77,8 @@ describe('creating and joining', () => {
 
   it.each([
     [{ config: { startingBudget: -5 } }, 'config.startingBudget'],
-    [{ config: { itemCount: 13 } }, 'config.itemCount'],
-    [{ config: { itemCount: 5, categorySlug: 'demo-relics' } }, 'config.itemCount'],
+    [{ config: { itemCount: 25 } }, 'config.itemCount'],
+    [{ config: { itemCount: 7, categorySlug: 'cars' } }, 'config.itemCount'],
     [{ name: ' a ' }, 'name'],
   ])('refuses %j and names the field', async (change, field) => {
     const host = await newPlayer();

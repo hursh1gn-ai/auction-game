@@ -1,14 +1,14 @@
 import { sql } from 'drizzle-orm';
-import { demoCategories, demoItems } from '../seeds/demo-catalogue.ts';
+import { starterCategories, starterItems } from '../seeds/catalogue.ts';
 import type { Database } from './client.ts';
 import { catalogueItems, categories } from './schema.ts';
 
-/** Adds the demo catalogue, or resets demo items to their original values. Other items are untouched. */
-export async function seedDemoCatalogue({ db }: Database) {
+/** Adds the starter catalogue, or resets its items to their original values. Other items are untouched. */
+export async function seedCatalogue({ db }: Database) {
   return db.transaction(async (tx) => {
     const saved = await tx
       .insert(categories)
-      .values(demoCategories)
+      .values(starterCategories)
       .onConflictDoUpdate({
         target: categories.slug,
         set: {
@@ -20,14 +20,15 @@ export async function seedDemoCatalogue({ db }: Database) {
       .returning({ id: categories.id, slug: categories.slug });
     const idBySlug = new Map(saved.map((c) => [c.slug, c.id]));
 
-    const values = demoItems.map(({ category, tags, ...item }) => {
+    const values = starterItems.map(({ category, tags, ...item }) => {
       const categoryId = idBySlug.get(category);
-      if (!categoryId) throw new Error(`Demo item ${item.slug} has unknown category ${category}`);
+      if (!categoryId)
+        throw new Error(`Starter item ${item.slug} has unknown category ${category}`);
       return {
         ...item,
         categoryId,
-        imageKey: item.slug.replace(/^demo-(.*)$/, 'demo/$1.svg'),
-        tags: ['demo', ...tags],
+        imageKey: `products/${item.slug}.svg`,
+        tags,
         status: 'PUBLISHED' as const,
       };
     });

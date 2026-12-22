@@ -1,4 +1,4 @@
-import { schema, seedDemoCatalogue } from '@auction/database';
+import { schema, seedCatalogue } from '@auction/database';
 import { cataloguePageSchema, categoriesSchema } from '@auction/shared';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -8,7 +8,7 @@ let t: TestApp;
 let client: ReturnType<TestApp['createClient']>;
 beforeAll(async () => {
   t = await createTestApp();
-  await seedDemoCatalogue(t.database);
+  await seedCatalogue(t.database);
   ({ client } = await t.signUp());
 });
 afterAll(() => t?.close());
@@ -21,24 +21,24 @@ const browse = async (query = '') => {
 
 it('needs a signed-in user', async () => {
   const visitor = t.createClient();
-  for (const path of ['', '/categories', '/items/demo-tide-crown']) {
+  for (const path of ['', '/categories', '/items/ferrari-f40']) {
     expect((await visitor.send('GET', `/api/catalogue${path}`)).status).toBe(401);
   }
 });
 
 it('shows every item exactly once across pages', async () => {
-  const first = await browse('pageSize=5');
-  expect(first).toMatchObject({ total: 12, pageCount: 3 });
-  const rest = await Promise.all([browse('pageSize=5&page=2'), browse('pageSize=5&page=3')]);
+  const first = await browse('pageSize=10');
+  expect(first).toMatchObject({ total: 24, pageCount: 3 });
+  const rest = await Promise.all([browse('pageSize=10&page=2'), browse('pageSize=10&page=3')]);
   const slugs = [first, ...rest].flatMap((p) => p.items.map((i) => i.slug));
-  expect(new Set(slugs).size).toBe(12);
+  expect(new Set(slugs).size).toBe(24);
   expect((await browse('page=99')).items).toEqual([]);
 });
 
 it('filters by text, category and tag, and sorts by price', async () => {
-  expect((await browse('search=TIDE')).items.map((i) => i.slug)).toEqual(['demo-tide-crown']);
-  expect((await browse('category=demo-relics')).total).toBe(4);
-  expect((await browse('tag=night&category=demo-machines')).total).toBe(2);
+  expect((await browse('search=FERRARI')).items.map((i) => i.slug)).toEqual(['ferrari-f40']);
+  expect((await browse('category=cars')).total).toBe(6);
+  expect((await browse('tag=gaming&category=electronics')).total).toBe(2);
   const prices = (await browse('sort=price-high&pageSize=48')).items.map((i) => i.startingPrice);
   expect(prices).toEqual([...prices].sort((a, b) => b - a));
 });
@@ -53,14 +53,14 @@ it('hides drafts and archived items everywhere', async () => {
     t.database.db
       .update(catalogueItems)
       .set({ status })
-      .where(eq(catalogueItems.slug, 'demo-salt-idol'));
+      .where(eq(catalogueItems.slug, 'toyota-corolla'));
   for (const status of ['DRAFT', 'ARCHIVED'] as const) {
     await hide(status);
-    expect((await browse()).total).toBe(11);
-    expect((await client.send('GET', '/api/catalogue/items/demo-salt-idol')).status).toBe(404);
+    expect((await browse()).total).toBe(23);
+    expect((await client.send('GET', '/api/catalogue/items/toyota-corolla')).status).toBe(404);
     const { body } = await client.send('GET', '/api/catalogue/categories');
-    const relics = categoriesSchema.parse(body).categories.find((c) => c.slug === 'demo-relics');
-    expect(relics?.itemCount).toBe(3);
+    const cars = categoriesSchema.parse(body).categories.find((c) => c.slug === 'cars');
+    expect(cars?.itemCount).toBe(5);
   }
   await hide('PUBLISHED');
 });

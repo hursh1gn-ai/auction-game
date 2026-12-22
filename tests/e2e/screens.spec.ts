@@ -25,7 +25,7 @@ test('member screens are usable and accessible', async ({ page }) => {
   for (const path of [
     '/dashboard',
     '/catalogue',
-    '/catalogue/demo-tide-crown',
+    '/catalogue/ferrari-f40',
     '/rooms',
     '/join',
     '/matches',
@@ -47,18 +47,18 @@ test('browse, search, filter and open an item', async ({ page }) => {
   const cards = page.getByRole('main').getByRole('listitem');
   await expect(cards).toHaveCount(8);
   await page.getByRole('button', { name: 'Next' }).click();
-  await expect(cards).toHaveCount(4);
+  await expect(page.getByText('Page 2 of 3')).toBeVisible();
 
-  await page.getByRole('searchbox').fill('map');
+  await page.getByRole('searchbox').fill('italy');
   await page.getByRole('searchbox').press('Enter');
-  await expect(page.getByText('2 items matching “map”')).toBeVisible();
-  await page.getByLabel('Category').selectOption({ label: 'Curios (demo) (4)' });
+  await expect(page.getByText('2 items matching “italy”')).toBeVisible();
+  await page.getByLabel('Category').selectOption({ label: 'Cars (6)' });
   await expect(cards).toHaveCount(1);
   await page.goBack();
   await expect(cards).toHaveCount(2);
 
-  await page.getByRole('link', { name: /Cartographer's Ring/ }).click();
-  await expect(page.getByText('2,200 credits')).toBeVisible();
+  await page.getByRole('link', { name: /Ferrari F40/ }).click();
+  await expect(page.getByText('9,500 credits')).toBeVisible();
   await page.goto('/catalogue?search=zzz');
   await expect(page.getByText('Nothing to show here.')).toBeVisible();
   await page.getByRole('button', { name: 'Clear filters' }).click();
@@ -72,5 +72,5 @@ test('a server failure is explained and can be retried', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('cannot be reached', { timeout: 10_000 });
   await page.unroute('**/api/catalogue?*');
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByText('12 items')).toBeVisible();
+  await expect(page.getByText('24 items')).toBeVisible();
 });

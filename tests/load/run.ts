@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
-import { grantRuntimeAccess, runMigrations, seedDemoCatalogue } from '@auction/database';
+import { grantRuntimeAccess, runMigrations, seedCatalogue } from '@auction/database';
 import {
   auctionConfigSchema,
   type BidReply,
@@ -43,7 +43,7 @@ const between = (min: number, max: number) => min + Math.random() * (max - min);
 
 const { url, database, destroy } = await createTestDatabase();
 await runMigrations(database);
-await seedDemoCatalogue(database);
+await seedCatalogue(database);
 // The server gets the same limited database user that production should use.
 const user = `auction_load_${randomBytes(4).toString('hex')}`;
 const password = randomBytes(16).toString('hex');

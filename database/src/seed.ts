@@ -1,12 +1,12 @@
 import { createDatabase } from './client.ts';
 import { requireDatabaseUrl } from './env.ts';
 import { catalogueItems } from './schema.ts';
-import { seedDemoCatalogue } from './seeding.ts';
+import { seedCatalogue } from './seeding.ts';
 
 /** Cannot overwrite anything, so it is also safe where staff have edited the catalogue. */
 const onlyIfEmpty = process.argv.includes('--if-empty');
 if (process.env['NODE_ENV'] === 'production' && !onlyIfEmpty) {
-  console.error('Refusing to add demo data when NODE_ENV is production.');
+  console.error('Refusing to reset the catalogue when NODE_ENV is production.');
   process.exit(1);
 }
 
@@ -18,8 +18,8 @@ try {
   if (existing) {
     console.log('The catalogue already has items, so nothing was added.');
   } else {
-    const { items } = await seedDemoCatalogue(database);
-    console.log(`Demo catalogue is ready with ${items} items.`);
+    const { items } = await seedCatalogue(database);
+    console.log(`The catalogue is ready with ${items} items.`);
   }
 } finally {
   await database.close();
