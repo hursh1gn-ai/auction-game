@@ -1,21 +1,13 @@
 import { formatJoinCode } from '@auction/shared';
-import { useState } from 'react';
+import { useCopy } from '../useCopy.ts';
 import { secondaryButton } from './ui.tsx';
 
 export function ShareCode({ code }: { code: string }) {
-  const [message, setMessage] = useState('');
+  const { message, copy } = useCopy(
+    'Your browser blocked copying. Select the code to copy it by hand.',
+  );
   const shown = formatJoinCode(code);
   const link = `${window.location.origin}/join?code=${shown}`;
-
-  async function copy(text: string, done: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setMessage(done);
-    } catch {
-      // Browsers block copying on pages without HTTPS, for example on a home network.
-      setMessage('Your browser blocked copying. Select the code to copy it by hand.');
-    }
-  }
 
   return (
     <div className="space-y-3">

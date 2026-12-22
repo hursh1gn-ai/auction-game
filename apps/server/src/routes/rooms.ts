@@ -1,4 +1,9 @@
-import { joinCodeSchema, roomSettingsSchema } from '@auction/shared';
+import {
+  joinCodeSchema,
+  ledgerQuerySchema,
+  pageQuerySchema,
+  roomSettingsSchema,
+} from '@auction/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { parseInput } from '../errors.ts';
@@ -28,6 +33,7 @@ export function registerRoomRoutes(
   const limitChanges = createRateLimiter(120, MINUTE);
 
   const roomId = (request: FastifyRequest) => parseInput(roomParams, request.params).roomId;
+  const matchId = (request: FastifyRequest) => parseInput(matchParams, request.params).matchId;
   const limitCodes = (request: FastifyRequest, userId: string) => {
     limitCodesPerUser(userId);
     limitCodesPerAddress(request.ip);
@@ -114,6 +120,28 @@ export function registerRoomRoutes(
 
   app.get('/api/matches/:matchId/results', async (request, reply) => {
     const userId = await requireUser(request, reply);
-    return rooms.results(parseInput(matchParams, request.params).matchId, userId);
+    return rooms.results(matchId(request), userId);
+  });
+  app.get('/api/matches/:matchId/bids', async (request, reply) => {
+    const userId = await requireUser(request, reply);
+    const { page } = parseInput(pageQuerySchema, request.query);
+    return rooms.bidHistory(matchId(request), userId, page);
+  });
+  app.get('/api/matches/:matchId/rematch', async (request, reply) => {
+    const userId = await requireUser(request, reply);
+    return { rematch: await rooms.previewRematch(matchId(request), userId) };
+  });
+  app.post('/api/matches/:matchId/rematch', async (request, reply) => {
+    const userId = await requireUser(request, reply);
+    limitCreating(userId);
+    return rooms.rematch(matchId(request), userId);
+  });
+  app.get('/api/me/matches', async (request, reply) => {
+    const userId = await requireUser(request, reply);
+    return rooms.history(userId, parseInput(pageQuerySchema, request.query).page);
+  });
+  app.get('/api/me/ledger', async (request, reply) => {
+    const userId = await requireUser(request, reply);
+    return rooms.ledger(userId, parseInput(ledgerQuerySchema, request.query));
   });
 }

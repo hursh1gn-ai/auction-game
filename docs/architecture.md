@@ -85,6 +85,15 @@ When the server starts, an open item gets at least 10 seconds, so players can co
 
 Browsers measure how far their clock is from the server's and only use it to draw the countdown.
 
+## History and rematches
+
+`rooms/history.ts` reads finished matches, their bids and the credit ledger. Results and bids are only for people who played
+in the match. The ledger query always filters by the signed-in player, so there is no way to ask for someone else's.
+
+A rematch is a new room that copies the settings the match was played with and points back to that match. The first player to
+ask opens it and becomes its host, and the others join it. A unique index allows one open rematch per match, so players who
+ask at the same moment still end up together. The finished match never changes.
+
 ## Reconnecting
 
 Reconnecting is the same as connecting: the browser asks to join the channel again and gets the current state, in the lobby

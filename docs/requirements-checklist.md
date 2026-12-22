@@ -44,22 +44,22 @@ milestone shown.
 | 12  | An unsold item charges nobody                                | Done, `tests/integration/match.test.ts`                                              |
 | 13  | Reconnecting restores the current state                      | Done, `tests/e2e/match.spec.ts`, and a server killed during an item, checked by hand |
 | 14  | Results match the database                                   | Done, `tests/integration/match.test.ts`                                              |
-| 15  | Users cannot read another user's ledger                      | No route returns ledger entries yet. Your own, in M6                                 |
+| 15  | Users cannot read another user's ledger                      | Done, `tests/integration/match.test.ts`                                              |
 | 16  | Admin actions are permission-checked and logged              | M7                                                                                   |
 
 ## Other required work
 
-| Requirement                                                                       | Milestone                                                 |
-| --------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| Responsive screens, visible focus, labels, reduced motion                         | M1, M8                                                    |
-| Item copies frozen when a match starts                                            | Done, `tests/integration/match.test.ts`                   |
-| Read-only spectators                                                              | M7                                                        |
-| Append-only ledger with idempotency keys                                          | Done, `tests/integration/match.test.ts`                   |
-| Pause, resume, skip, cancel and early end                                         | Done, `tests/integration/match.test.ts`                   |
-| Active matches recovered after a server restart                                   | Done, `tests/integration/match.test.ts`                   |
-| Match history, purchases, unsold items, rematch                                   | Results after a match are done. History and rematch in M6 |
-| Rate limits on bids                                                               | Done, `tests/integration/match.test.ts`                   |
-| Sound, notification and privacy settings, blocked users, data export and deletion | With their features, by M8                                |
-| Security review, 50-room load test, tested backups                                | M8                                                        |
+| Requirement                                                                       | Milestone                                                          |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Responsive screens, visible focus, labels, reduced motion                         | M1, M8                                                             |
+| Item copies frozen when a match starts                                            | Done, `tests/integration/match.test.ts`                            |
+| Read-only spectators                                                              | M7                                                                 |
+| Append-only ledger with idempotency keys                                          | Done, `tests/integration/match.test.ts`                            |
+| Pause, resume, skip, cancel and early end                                         | Done, `tests/integration/match.test.ts`                            |
+| Active matches recovered after a server restart                                   | Done, `tests/integration/match.test.ts`                            |
+| Match history, purchases, unsold items, rematch                                   | Done, `tests/integration/match.test.ts`, `tests/e2e/match.spec.ts` |
+| Rate limits on bids                                                               | Done, `tests/integration/match.test.ts`                            |
+| Sound, notification and privacy settings, blocked users, data export and deletion | With their features, by M8                                         |
+| Security review, 50-room load test, tested backups                                | M8                                                                 |
 
 Deferred until after M8: tournaments, computer bidders, blind and reverse auctions, draft mode, trading and voice chat.

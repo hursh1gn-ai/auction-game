@@ -61,14 +61,35 @@ test('two people play a whole match', async ({ browser }) => {
 
   for (const { page } of [host, friend]) {
     await expect(page.getByText('The auction is over.')).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText('70,000 credits')).toBeVisible();
+    await expect(page.getByText('70,000 credits', { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Unsold' })).toBeVisible();
     await expectGoodPage(page);
   }
   await friend.page.reload();
   await expect(friend.page.getByText('Bought nothing.')).toBeVisible();
-  await friend.page.getByRole('link', { name: 'Go to the home page' }).click();
-  await expect(friend.page.getByRole('link', { name: 'Create a room' })).toBeVisible();
+
+  await friend.page.getByRole('button', { name: 'Show all bids' }).click();
+  const bids = friend.page.getByRole('region', { name: 'All bids' }).getByRole('listitem');
+  await expect(bids).toHaveCount(3);
+  await expect(bids.last()).toContainText(host.username);
+  await expectGoodPage(friend.page);
+  await friend.page.getByRole('link', { name: 'Your credit history' }).click();
+  const entries = friend.page.getByRole('main').getByRole('listitem');
+  await expect(entries).toHaveCount(3);
+  await expect(entries.last()).toContainText('Starting budget');
+  await expectGoodPage(friend.page);
+
+  await friend.page.getByRole('link', { name: 'Home', exact: true }).click();
+  await friend.page.getByRole('link', { name: /Two items/ }).click();
+  await expect(friend.page.getByText('Bought nothing.')).toBeVisible();
+  await host.page.getByRole('button', { name: 'Rematch' }).click();
+  await expect(host.page.getByRole('heading', { name: 'Start the match' })).toBeVisible();
+  await expect(friend.page.getByText(`${host.username} opened a rematch.`)).toBeVisible();
+  await friend.page.getByRole('button', { name: 'Join the rematch' }).click();
+  await expect(friend.page.getByText('12 seconds')).toBeVisible();
+  await friend.page.getByRole('button', { name: 'I am ready' }).click();
+  await host.page.getByRole('button', { name: 'Start auction' }).click();
+  await expect(friend.page.getByText(/^Item 1 of 2/)).toBeVisible();
 });
 
 test('a match survives a lost connection, a pause and a host who leaves', async ({ browser }) => {

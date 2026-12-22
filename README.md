@@ -3,9 +3,9 @@
 A real-time multiplayer auction game played with fictional credits. The server is the auctioneer: it decides
 every bid, timer, budget and result, and the browser only shows state and sends commands.
 
-**Current milestone: M5, live bidding.** People can gather in a room, play a whole auction together, and see who bought
-what. The host can pause, skip and end. A list of past matches, spectators, chat and admin tools do not exist yet. See
-[the checklist](docs/requirements-checklist.md).
+**Current milestone: M6, history and rematches.** People can gather in a room, play a whole auction together, look back at
+past matches and their own credit history, and play again with the same settings. Spectators, chat and admin tools do not
+exist yet. See [the checklist](docs/requirements-checklist.md).
 
 ## Run it
 
@@ -85,4 +85,4 @@ The integration tests need a database user that may create databases. The Docker
 - The CI workflow has not run yet, because the code is not on GitHub.
 - `pnpm db:up` has not been tested. Development so far used PostgreSQL 16 without Docker.
 
-Next: M6, match history and rematches.
+Next: M7, admin tools and moderation.

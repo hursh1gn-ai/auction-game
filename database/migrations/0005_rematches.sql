@@ -1,0 +1,3 @@
+ALTER TABLE "rooms" ADD COLUMN "rematch_of" uuid;--> statement-breakpoint
+ALTER TABLE "rooms" ADD CONSTRAINT "rooms_rematch_of_matches_id_fk" FOREIGN KEY ("rematch_of") REFERENCES "public"."matches"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "rooms_one_open_rematch" ON "rooms" USING btree ("rematch_of") WHERE "rooms"."status" not in ('COMPLETED', 'CANCELLED');

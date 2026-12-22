@@ -52,6 +52,11 @@ export function Notice({ kind, children }: { kind: 'good' | 'bad'; children: Rea
   );
 }
 
+export const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString(undefined, { dateStyle: 'long' });
+export const formatTime = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
+
 const credits = new Intl.NumberFormat('en');
 export const formatNumber = (amount: number) => credits.format(amount);
 export const formatCredits = (amount: number) => `${formatNumber(amount)} credits`;

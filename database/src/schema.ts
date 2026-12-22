@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -172,10 +173,16 @@ export const rooms = pgTable(
     closedReason: text('closed_reason'),
     startedAt: timestamp('started_at', { withTimezone: true }),
     completedAt: timestamp('completed_at', { withTimezone: true }),
+    /** Set when this room was opened to play that match again. */
+    rematchOf: uuid('rematch_of').references((): AnyPgColumn => matches.id),
     ...timestamps,
   },
   (t) => [
     index('rooms_status_visibility_created_idx').on(t.status, t.visibility, t.createdAt),
+    // Everyone who asks for a rematch ends up in the same room.
+    uniqueIndex('rooms_one_open_rematch')
+      .on(t.rematchOf)
+      .where(sql`${t.status} not in ('COMPLETED', 'CANCELLED')`),
     check(
       'rooms_code_only_while_open',
       sql`(${t.status} in ('COMPLETED', 'CANCELLED')) = (${t.joinCode} is null)`,

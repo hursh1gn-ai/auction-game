@@ -28,6 +28,8 @@ test('member screens are usable and accessible', async ({ page }) => {
     '/catalogue/demo-tide-crown',
     '/rooms',
     '/join',
+    '/matches',
+    '/credits',
     '/profile',
     '/settings',
   ]) {

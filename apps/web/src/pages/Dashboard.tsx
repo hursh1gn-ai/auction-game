@@ -1,9 +1,10 @@
-import { cataloguePageSchema, currentRoomSchema } from '@auction/shared';
+import { cataloguePageSchema, currentRoomSchema, matchHistorySchema } from '@auction/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { api } from '../api.ts';
 import { Avatar } from '../components/Avatar.tsx';
 import { ItemCard } from '../components/ItemCard.tsx';
+import { MatchList } from '../components/MatchList.tsx';
 import {
   Failure,
   Loading,
@@ -19,6 +20,11 @@ export function DashboardPage() {
   const current = useQuery({
     queryKey: ['rooms', 'current'],
     queryFn: ({ signal }) => api('/rooms/current', currentRoomSchema, { signal }),
+    staleTime: 0,
+  });
+  const recent = useQuery({
+    queryKey: ['me', 'matches', 1],
+    queryFn: ({ signal }) => api('/me/matches?page=1', matchHistorySchema, { signal }),
     staleTime: 0,
   });
   const top = useQuery({
@@ -95,12 +101,26 @@ export function DashboardPage() {
         )}
       </section>
 
-      <section className="space-y-2">
-        <h2 className="text-3xl">Recent matches</h2>
-        <p className="text-muted">
-          A list of your past matches is not available yet. Results are shown when a match ends, and
-          stay at the room’s address.
-        </p>
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <h2 className="text-3xl">Recent matches</h2>
+          {recent.data && recent.data.total > 3 && (
+            <Link to="/matches" className={textLink}>
+              See all {recent.data.total}
+            </Link>
+          )}
+        </div>
+        {recent.data ? (
+          recent.data.total > 0 ? (
+            <MatchList matches={recent.data.rows.slice(0, 3)} />
+          ) : (
+            <p className="text-muted">Matches you finish will appear here.</p>
+          )
+        ) : recent.isError ? (
+          <Failure error={recent.error} onRetry={() => void recent.refetch()} />
+        ) : (
+          <Loading label="Loading your matches" />
+        )}
       </section>
     </div>
   );

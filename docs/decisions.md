@@ -68,6 +68,15 @@ The owner approved the build plan, with this stack and these rules, on 22 Decemb
 | At most 15 bids per person every 5 seconds                                  | Far more than a person needs, and it limits scripts                       |
 | The results name no winner                                                  | Scoring is not decided. They list what each player bought, spent and kept |
 
+### Added in M6
+
+| Decision                                                                   | Reason                                                                        |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Any player of a finished match can ask for a rematch, and becomes its host | The old host may have left                                                    |
+| Others are shown the rematch but join it themselves                        | Nobody is put in a room without asking                                        |
+| Every player can see all bids of a match                                   | They were public while it was played. Credit histories stay private           |
+| A summary is copied as text                                                | A public results page would show other players' names to anyone with the link |
+
 ## Open
 
 Confirm before public launch: theme, teams or simple collections, scoring, public rooms, guest accounts, item source,

@@ -12,8 +12,9 @@ import {
   type RoomView,
   startBlockers,
 } from '@auction/shared';
-import { and, asc, desc, eq, inArray, isNull, lt, not, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, not, or, sql } from 'drizzle-orm';
 import { AppError } from '../errors.ts';
+import { listBids, listLedger, listMatches } from './history.ts';
 import {
   abandonMatch,
   advanceMatch,
@@ -34,7 +35,7 @@ import {
   type Transaction,
 } from './match.ts';
 
-const { categories, roomEvents, roomMembers, rooms, users } = schema;
+const { categories, matches, roomEvents, roomMembers, rooms, users, wallets } = schema;
 
 const LOBBY = ['WAITING', 'READY_CHECK'] as const;
 const RUNNING = ['IN_PROGRESS', 'PAUSED'] as const;
@@ -299,25 +300,49 @@ export function createRoomService({ db }: Database, publish: Publish) {
     });
   }
 
+  async function createRoom(userId: string, settings: RoomSettings, rematchOf?: string) {
+    try {
+      return await db.transaction(async (tx) => {
+        await checkSelection(tx, settings);
+        const [room] = await tx
+          .insert(rooms)
+          .values({ ...settings, hostUserId: userId, joinCode: createJoinCode(), rematchOf })
+          .returning();
+        if (!room) throw new Error('The room was not created');
+        await tx.insert(roomMembers).values({ roomId: room.id, userId });
+        return toView(tx, room);
+      });
+    } catch (error) {
+      if (violates(error, 'room_members_one_active_room')) throw alreadyInRoom();
+      throw error;
+    }
+  }
+
+  const resultsNotFound = () =>
+    new AppError(404, 'NOT_FOUND', 'That match does not exist, or you did not play in it.');
+
+  /** The room of a finished match that this person played in. */
+  async function requireFinished(matchId: string, userId: string) {
+    const [found] = await db
+      .select({ room: rooms })
+      .from(matches)
+      .innerJoin(rooms, eq(matches.roomId, rooms.id))
+      .innerJoin(wallets, and(eq(wallets.matchId, matches.id), eq(wallets.userId, userId)))
+      .where(and(eq(matches.id, matchId), isNotNull(matches.completedAt)));
+    if (!found) throw resultsNotFound();
+    return found.room;
+  }
+
+  async function findRematch(matchId: string) {
+    const [room] = await db
+      .select()
+      .from(rooms)
+      .where(and(eq(rooms.rematchOf, matchId), inArray(rooms.status, [...LOBBY, ...RUNNING])));
+    return room;
+  }
+
   return {
-    async create(userId: string, settings: RoomSettings) {
-      try {
-        const roomId = await db.transaction(async (tx) => {
-          await checkSelection(tx, settings);
-          const [room] = await tx
-            .insert(rooms)
-            .values({ ...settings, hostUserId: userId, joinCode: createJoinCode() })
-            .returning({ id: rooms.id });
-          if (!room) throw new Error('The room was not created');
-          await tx.insert(roomMembers).values({ roomId: room.id, userId });
-          return room.id;
-        });
-        return await this.view(roomId, userId);
-      } catch (error) {
-        if (violates(error, 'room_members_one_active_room')) throw alreadyInRoom();
-        throw error;
-      }
-    },
+    create: (userId: string, settings: RoomSettings) => createRoom(userId, settings),
 
     /** For people with a seat in the room, and for players once their match is over. */
     view: (roomId: string, userId: string) =>
@@ -529,10 +554,40 @@ export function createRoomService({ db }: Database, publish: Publish) {
 
     async results(matchId: string, userId: string) {
       const results = await db.transaction((tx) => loadResults(tx, matchId, userId));
-      if (!results) {
-        throw new AppError(404, 'NOT_FOUND', 'Those results do not exist, or are not yours.');
-      }
+      if (!results) throw resultsNotFound();
       return results;
+    },
+
+    history: (userId: string, page: number) => listMatches(db, userId, page),
+
+    async bidHistory(matchId: string, userId: string, page: number) {
+      await requireFinished(matchId, userId);
+      return listBids(db, matchId, page);
+    },
+
+    ledger: (userId: string, query: { page: number; matchId?: string | undefined }) =>
+      listLedger(db, userId, query),
+
+    async previewRematch(matchId: string, userId: string) {
+      await requireFinished(matchId, userId);
+      const room = await findRematch(matchId);
+      return room ? ((await toPreviews([room]))[0] ?? null) : null;
+    },
+
+    /** The first player to ask opens a room with the same settings. The others join it. */
+    async rematch(matchId: string, userId: string): Promise<RoomView> {
+      const { name, visibility, config } = await requireFinished(matchId, userId);
+      const open = await findRematch(matchId);
+      if (open) return takeSeat(open.id, userId);
+      const settings = { name, visibility, config: auctionConfigSchema.parse(config) };
+      try {
+        return await createRoom(userId, settings, matchId);
+      } catch (error) {
+        if (!violates(error, 'rooms_one_open_rematch')) throw error;
+        const winner = await findRematch(matchId);
+        if (!winner) throw error;
+        return takeSeat(winner.id, userId);
+      }
     },
 
     /** `isConnected` is read while the room is locked, so quick reconnects end in the right state. */

@@ -8,6 +8,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { type FormEvent, useId } from 'react';
 import { useSearchParams } from 'react-router';
 import { api } from '../api.ts';
+import { Pager } from '../components/Pager.tsx';
 import { ItemCard } from '../components/ItemCard.tsx';
 import { Failure, Loading, PageTitle, secondaryButton } from '../components/ui.tsx';
 
@@ -147,31 +148,12 @@ export function CataloguePage() {
           ) : (
             <p className="panel p-8 text-center text-muted">Nothing to show here.</p>
           )}
-          {(items.data.pageCount > 1 || query.page > 1) && (
-            <nav aria-label="Catalogue pages" className="flex items-center justify-center gap-4">
-              <button
-                type="button"
-                className={secondaryButton}
-                disabled={query.page <= 1}
-                onClick={() =>
-                  change({ page: String(Math.min(query.page - 1, items.data.pageCount)) })
-                }
-              >
-                Previous
-              </button>
-              <span className="text-muted">
-                Page {query.page} of {items.data.pageCount}
-              </span>
-              <button
-                type="button"
-                className={secondaryButton}
-                disabled={query.page >= items.data.pageCount}
-                onClick={() => change({ page: String(query.page + 1) })}
-              >
-                Next
-              </button>
-            </nav>
-          )}
+          <Pager
+            label="Catalogue pages"
+            page={query.page}
+            pageCount={items.data.pageCount}
+            onChange={(page) => change({ page: String(page) })}
+          />
         </>
       ) : items.isError ? (
         <Failure error={items.error} onRetry={() => void items.refetch()} />

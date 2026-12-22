@@ -10,11 +10,10 @@ import { z } from 'zod';
 import { api, meQuery } from '../api.ts';
 import { Avatar } from '../components/Avatar.tsx';
 import { FieldsForm } from '../components/FieldsForm.tsx';
-import { messageFor, Notice, PageTitle } from '../components/ui.tsx';
+import { formatDate, messageFor, Notice, PageTitle, textLink } from '../components/ui.tsx';
+import { Link } from 'react-router';
 import { useMe } from '../useMe.ts';
 
-const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { dateStyle: 'long' });
 const displayNameForm = z.object({ displayName: displayNameSchema });
 
 export function ProfilePage() {
@@ -91,6 +90,22 @@ export function ProfilePage() {
           <dd>{formatDate(me.createdAt)}</dd>
         </dl>
         <p className="text-sm text-muted">Only you can see your email address.</p>
+      </section>
+
+      <section className="panel space-y-3 p-5 sm:p-6">
+        <h2 className="text-3xl">History</h2>
+        <ul className="space-y-1">
+          <li>
+            <Link to="/matches" className={`${textLink} inline-flex min-h-11 items-center`}>
+              Your matches
+            </Link>
+          </li>
+          <li>
+            <Link to="/credits" className={`${textLink} inline-flex min-h-11 items-center`}>
+              Your credit history
+            </Link>
+          </li>
+        </ul>
       </section>
     </div>
   );

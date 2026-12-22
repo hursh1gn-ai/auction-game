@@ -6,11 +6,14 @@ import { Layout } from './components/Layout.tsx';
 import { Failure, Loading } from './components/ui.tsx';
 import { CataloguePage } from './pages/Catalogue.tsx';
 import { CreateRoomPage } from './pages/CreateRoom.tsx';
+import { CreditsPage } from './pages/Credits.tsx';
 import { DashboardPage } from './pages/Dashboard.tsx';
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/ResetPassword.tsx';
 import { ItemPage } from './pages/Item.tsx';
 import { JoinRoomPage } from './pages/JoinRoom.tsx';
 import { LandingPage } from './pages/Landing.tsx';
+import { MatchPage } from './pages/Match.tsx';
+import { MatchesPage } from './pages/Matches.tsx';
 import { NotFoundPage } from './pages/NotFound.tsx';
 import { ProfilePage } from './pages/Profile.tsx';
 import { PublicRoomsPage } from './pages/PublicRooms.tsx';
@@ -66,6 +69,9 @@ export function App() {
           <Route path="rooms" element={<PublicRoomsPage />} />
           <Route path="rooms/new" element={<CreateRoomPage />} />
           <Route path="rooms/:roomId" element={<RoomPage />} />
+          <Route path="matches" element={<MatchesPage />} />
+          <Route path="matches/:matchId" element={<MatchPage />} />
+          <Route path="credits" element={<CreditsPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>

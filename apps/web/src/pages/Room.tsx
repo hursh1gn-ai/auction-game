@@ -342,19 +342,17 @@ function OpenRoom({ roomId }: { roomId: string }) {
     );
   }
   const live = connection === 'live';
-  const finished = room.status === 'COMPLETED';
+  if (room.match && room.status === 'COMPLETED') return <Results matchId={room.match.id} />;
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageTitle tab={room.name}>
           <span className="break-words">{room.name}</span>
         </PageTitle>
-        {!finished && <ConnectionStatus connection={connection} onRetry={reconnect} />}
+        <ConnectionStatus connection={connection} onRetry={reconnect} />
       </div>
       {!room.match ? (
         <Lobby room={room} live={live} receive={receive} />
-      ) : finished ? (
-        <Results matchId={room.match.id} />
       ) : (
         <AuctionRoom
           room={room}

@@ -4,7 +4,10 @@ import { schema, seedDemoCatalogue } from '@auction/database';
 import { createRoomService, GRACE } from '@auction/server/rooms';
 import {
   auctionConfigSchema,
+  type BidHistory,
   type BidReply,
+  type Ledger,
+  type MatchHistory,
   type MatchResults,
   type MatchView,
   type RoomEvent,
@@ -485,6 +488,139 @@ describe('after an outage', () => {
     const reopened = matchOf(await service.advance(roomId, now));
     expect(reopened.item.status).toBe('IN_AUCTION');
     expect(Date.parse(reopened.dueAt as string)).toBe(now + RECOVERY_MS);
+  });
+});
+
+describe('history', () => {
+  const get = async (player: Client, url: string) => player.send('GET', `/api${url}`);
+
+  it('lists finished matches, bids and credits, and shows no one the credits of another', async () => {
+    const { roomId, host, others, match } = await startMatch();
+    const [friend] = others as [Client];
+    const price = match.item.startingPrice;
+    await bid(roomId, host, match.item, price);
+    await bid(roomId, friend, match.item, price + 100);
+    expect((await get(host, '/me/matches')).body.rows).toEqual([]);
+    expect((await get(host, `/matches/${match.id}/bids`)).status).toBe(404);
+    await playToEnd(roomId, host);
+
+    const mine = (await get(friend, '/me/matches')).body as MatchHistory;
+    expect(mine).toMatchObject({ page: 1, pageCount: 1, total: 1 });
+    expect(mine.rows).toMatchObject([
+      { matchId: match.id, itemCount: 2, itemsWon: 1, spent: price + 100, left: false },
+    ]);
+    expect(mine.rows[0]?.players).toHaveLength(2);
+    const log = (await get(host, `/matches/${match.id}/bids`)).body as BidHistory;
+    expect(log.rows.map((b) => [b.itemName, b.userId, b.amount])).toEqual([
+      [match.item.snapshot.name, host.id, price],
+      [match.item.snapshot.name, friend.id, price + 100],
+    ]);
+
+    const ledger = async (player: Client, query = '') =>
+      ((await get(player, `/me/ledger${query}`)).body as Ledger).rows
+        .map((row) => [row.type, row.change])
+        .toReversed();
+    expect(await ledger(host, `?matchId=${match.id}`)).toEqual([
+      ['MATCH_BUDGET_GRANT', 100_000],
+      ['BID_RESERVATION', -price],
+      ['BID_RESERVATION_RELEASE', price],
+    ]);
+    expect(await ledger(friend)).toEqual([
+      ['MATCH_BUDGET_GRANT', 100_000],
+      ['BID_RESERVATION', -(price + 100)],
+      ['BID_RESERVATION_RELEASE', price + 100],
+      ['ITEM_PURCHASE', -(price + 100)],
+    ]);
+
+    const outsider = await newPlayer();
+    expect((await get(outsider, '/me/matches')).body.total).toBe(0);
+    expect((await get(outsider, `/me/ledger?matchId=${match.id}`)).body.total).toBe(0);
+    for (const path of ['results', 'bids', 'rematch']) {
+      expect((await get(outsider, `/matches/${match.id}/${path}`)).status).toBe(404);
+    }
+    const visitor = t.createClient();
+    for (const path of ['matches', 'ledger']) {
+      expect((await visitor.send('GET', `/api/me/${path}`)).status).toBe(401);
+    }
+  });
+
+  it('splits long lists into pages without gaps or repeats', async () => {
+    const { roomId, host, others, match } = await startMatch();
+    const pair = [host, others[0] as Client];
+    for (let n = 0; n < 30; n++) {
+      const reply = await bid(
+        roomId,
+        pair[n % 2] as Client,
+        match.item,
+        match.item.startingPrice + n * 100,
+      );
+      expect(reply.ok).toBe(true);
+    }
+    await playToEnd(roomId, host);
+    const pages = await Promise.all(
+      [1, 2, 3].map(async (n) => (await get(host, `/matches/${match.id}/bids?page=${n}`)).body),
+    );
+    expect(pages.map((p) => p.rows.length)).toEqual([25, 5, 0]);
+    expect(pages[0]).toMatchObject({ pageCount: 2, total: 30 });
+    const amounts = pages.flatMap((p) => p.rows.map((b: { amount: number }) => b.amount));
+    expect(amounts).toEqual(amounts.map((_, n) => match.item.startingPrice + n * 100));
+    const ledger = await Promise.all(
+      [1, 2].map(async (n) => (await get(host, `/me/ledger?page=${n}`)).body as Ledger),
+    );
+    expect(new Set(ledger.flatMap((p) => p.rows.map((r) => r.id))).size).toBe(ledger[0]?.total);
+    expect((await get(host, '/me/ledger?page=0')).status).toBe(400);
+  });
+});
+
+describe('rematch', () => {
+  const ask = (player: Client, matchId: string) =>
+    player.send('POST', `/api/matches/${matchId}/rematch`);
+
+  it('brings everyone who asks into one new room with the same settings', async () => {
+    const { roomId, host, players, match } = await startMatch(4, { startingBudget: 80_000 });
+    expect((await ask(host, match.id)).status).toBe(404);
+    const old = await playToEnd(roomId, host);
+    const replies = await Promise.all(players.map((p) => ask(p, match.id)));
+    expect(replies.map((r) => r.status)).toEqual([200, 200, 200, 200]);
+    const [id, ...rest] = new Set(replies.map((r) => r.body.id as string));
+    expect(rest).toEqual([]);
+    expect(id).not.toBe(roomId);
+    const room = await service.view(id as string, host.id);
+    expect(room).toMatchObject({
+      status: 'WAITING',
+      name: old.name,
+      config: old.config,
+      match: null,
+    });
+    expect(room.participants).toHaveLength(4);
+    expect(room.participants.every((p) => !p.ready)).toBe(true);
+    // Asking again changes nothing, and the finished match is untouched.
+    expect((await ask(host, match.id)).body.sequence).toBe(room.sequence);
+    expect(await service.view(roomId, host.id)).toEqual(old);
+  });
+
+  it('is only for the players, one room at a time, and can be opened again', async () => {
+    const { roomId, host, others, match } = await startMatch();
+    const [friend] = others as [Client];
+    await playToEnd(roomId, host);
+    expect((await ask(await newPlayer(), match.id)).status).toBe(404);
+    const preview = async () =>
+      (await friend.send('GET', `/api/matches/${match.id}/rematch`)).body.rematch;
+    expect(await preview()).toBeNull();
+    const first = (await ask(host, match.id)).body as RoomView;
+    expect(await preview()).toMatchObject({ id: first.id, participantCount: 1, closedTo: null });
+    const elsewhere = await friend.send('POST', '/api/rooms', {
+      name: 'Another room',
+      visibility: 'PRIVATE',
+      config: auctionConfigSchema.parse({}),
+    });
+    expect((await ask(friend, match.id)).body.error.code).toBe('ALREADY_IN_ROOM');
+    await service.leave(elsewhere.body.id, friend.id);
+    await service.close(first.id, host.id);
+    expect(await preview()).toBeNull();
+    const second = (await ask(friend, match.id)).body as RoomView;
+    expect(second.id).not.toBe(first.id);
+    expect(second.hostUserId).toBe(friend.id);
   });
 });
 
