@@ -28,7 +28,7 @@ export function PublicRoomsPage() {
   });
   return (
     <div className="max-w-3xl space-y-6">
-      <PageTitle tab="Public rooms">Public rooms</PageTitle>
+      <PageTitle tab="Live rooms">Live rooms</PageTitle>
       {join.isError && <Notice kind="bad">{messageFor(join.error)}</Notice>}
       {rooms.data ? (
         rooms.data.rooms.length > 0 ? (
@@ -37,7 +37,7 @@ export function PublicRoomsPage() {
               <li key={room.id} className="panel space-y-3 p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <h2 className="text-2xl break-words">{room.name}</h2>
+                    <h2 className="text-lg break-words">{room.name}</h2>
                     <p className="text-muted">
                       Hosted by {room.hostName}. {room.participantCount} of{' '}
                       {room.config.maxParticipants} places taken.

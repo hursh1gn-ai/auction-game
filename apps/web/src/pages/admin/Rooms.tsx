@@ -69,7 +69,7 @@ function ChatRecord({ roomId }: { roomId: string }) {
   const [messages, setMessages] = useState<StaffChat | null>(null);
   return (
     <section className="space-y-3">
-      <h2 className="text-3xl">Chat</h2>
+      <h2 className="text-xl">Chat</h2>
       <p className="text-muted">
         This is a private conversation. Reading it is written to the log with your reason.
       </p>
@@ -130,7 +130,7 @@ export function RoomInspectPage() {
         </StaffAction>
       )}
       <section className="space-y-2">
-        <h2 className="text-3xl">Players</h2>
+        <h2 className="text-xl">Players</h2>
         <ul>
           {players.map((player) => (
             <li key={player.id} className="flex min-h-11 items-center gap-2">
@@ -144,7 +144,7 @@ export function RoomInspectPage() {
       </section>
       <ChatRecord key={room.id} roomId={room.id} />
       <section className="space-y-3">
-        <h2 className="text-3xl">Events</h2>
+        <h2 className="text-xl">Events</h2>
         <ol className="panel divide-y divide-line px-4">
           {events.rows.map((event) => (
             <li key={event.sequence} className="py-2">

@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useMe } from '../useMe.ts';
 import { controlClass } from './Form.tsx';
 import { type ChosenPerson, OptionsButton } from './PersonDialog.tsx';
+import { SendIcon } from './icons.tsx';
 import { Notice, secondaryButton } from './ui.tsx';
 
 export function ChatPanel({
@@ -42,7 +43,7 @@ export function ChatPanel({
 
   return (
     <section className="panel space-y-3 p-4 sm:p-5" aria-label="Chat">
-      <h2 className="text-2xl">Chat</h2>
+      <h2 className="text-lg">Live chat</h2>
       {messages.length === 0 && <p className="text-muted">No messages yet.</p>}
       <div
         ref={list}
@@ -58,7 +59,7 @@ export function ChatPanel({
           {messages.map(({ id, userId, displayName, text: body }) => (
             <li key={id} className="flex min-h-11 items-start gap-2 py-1">
               <p className="min-w-0 flex-1 py-1.5 break-words">
-                <strong>{userId === me.id ? 'You' : displayName}</strong> {body}
+                <strong>{userId === me.id ? 'You' : displayName}:</strong> {body}
               </p>
               {userId !== me.id && (
                 <OptionsButton
@@ -85,10 +86,11 @@ export function ChatPanel({
           />
           <button
             type="submit"
-            className={secondaryButton}
+            aria-label="Send"
+            className={`${secondaryButton} px-3!`}
             disabled={!live || sending || text.trim() === ''}
           >
-            Send
+            <SendIcon className="size-5" />
           </button>
         </form>
       )}

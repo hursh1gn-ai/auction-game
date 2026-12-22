@@ -1,5 +1,6 @@
 export * from './account.ts';
 export * from './admin.ts';
+export * from './brand.ts';
 export * from './auction-config.ts';
 export * from './catalogue.ts';
 export * from './chat.ts';

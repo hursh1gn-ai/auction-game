@@ -30,6 +30,7 @@ import {
 
 /** Says "profit" or "loss" in words, so the colour is not the only sign. */
 function Profit({ amount }: { amount: number }) {
+  if (amount === 0) return <span>Even</span>;
   return (
     <span className={amount < 0 ? 'text-bad' : 'text-good'}>
       {amount < 0 ? 'Loss' : 'Profit'} {formatNumber(Math.abs(amount))}
@@ -52,7 +53,7 @@ function PlayerResult({
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Avatar name={player.avatarKey} className="size-11" />
-        <h2 className="flex min-w-0 flex-1 text-3xl">
+        <h2 className="flex min-w-0 flex-1 text-xl">
           <span className="truncate">
             {outcome && `${outcome.place}. `}
             {player.displayName}
@@ -68,19 +69,19 @@ function PlayerResult({
         <dl className="grid grid-cols-2 gap-3 border-y border-line py-3 sm:grid-cols-3">
           <div>
             <dt className="text-sm text-muted">Total</dt>
-            <dd className="font-display text-3xl font-bold text-gold tabular-nums">
+            <dd className="text-2xl font-bold sm:text-3xl text-gold tabular-nums">
               {formatNumber(outcome.total)}
             </dd>
           </div>
           <div>
             <dt className="text-sm text-muted">Companies are worth</dt>
-            <dd className="font-display text-3xl font-bold tabular-nums">
+            <dd className="text-2xl font-bold sm:text-3xl tabular-nums">
               {formatNumber(outcome.itemValue)}
             </dd>
           </div>
-          <div>
+          <div className="max-sm:col-span-2">
             <dt className="text-sm text-muted">Result</dt>
-            <dd className="font-display text-3xl font-bold tabular-nums">
+            <dd className="text-2xl font-bold sm:text-3xl tabular-nums">
               <Profit amount={outcome.profit} />
             </dd>
           </div>
@@ -116,7 +117,7 @@ function Leftovers({ title, items }: { title: string; items: MatchResults['unsol
   if (items.length === 0) return null;
   return (
     <section>
-      <h2 className="text-2xl">{title}</h2>
+      <h2 className="text-lg">{title}</h2>
       <p className="mt-1 text-muted">
         {items
           .map(({ snapshot, value }) =>
@@ -290,7 +291,7 @@ export function Results({ matchId }: { matchId: string }) {
       </p>
       {showBids && (
         <section className="panel p-5" aria-label="All bids">
-          <h2 className="mb-2 text-3xl">All bids</h2>
+          <h2 className="mb-2 text-xl">All bids</h2>
           <BidLog matchId={matchId} />
         </section>
       )}

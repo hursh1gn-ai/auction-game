@@ -1,41 +1,47 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: 'Barlow', system-ui, sans-serif;
-  --font-display: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
-  --color-ink: #0b1020;
-  --color-panel: #141b30;
-  --color-raised: #1c2541;
-  --color-line: #2f3b5e;
-  --color-field-line: #6b7aa6;
-  --color-text: #eef2ff;
-  --color-muted: #a9b4d0;
-  --color-accent: #5b9dff;
-  --color-accent-strong: #82b4ff;
-  --color-gold: #f3c76b;
-  --color-good: #4fd6a0;
-  --color-bad: #ff9a9a;
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --color-ink: #130f29;
+  --color-panel: #231c43;
+  --color-raised: #322a58;
+  --color-line: #40376a;
+  --color-edge: #584d88;
+  --color-field-line: #7a6cab;
+  --color-text: #f5f3ff;
+  --color-muted: #b1a8d0;
+  --color-accent: #7041cb;
+  --color-accent-hover: #7f51db;
+  --color-accent-strong: #bda5ff;
+  --color-neon: #45d6ec;
+  --color-gold: #f4b553;
+  --color-good: #62dc93;
+  --color-bad: #ff8f86;
+  --color-danger: #c9302e;
+  --color-resolve: #227a47;
 }
 
 @layer base {
   body {
-    background: var(--color-ink);
+    background:
+      radial-gradient(60rem 40rem at 0 0, #12304a99, transparent),
+      radial-gradient(60rem 40rem at 100% 0, #3a1b6680, transparent), var(--color-ink);
+    background-attachment: fixed;
     color: var(--color-text);
     font-family: var(--font-sans);
   }
   h1,
   h2,
   h3 {
-    font-family: var(--font-display);
-    font-weight: 700;
-    line-height: 1.05;
+    font-weight: 650;
+    line-height: 1.2;
     text-wrap: balance;
   }
   button:not(:disabled) {
     cursor: pointer;
   }
   :focus-visible {
-    outline: 3px solid var(--color-accent-strong);
+    outline: 3px solid var(--color-neon);
     outline-offset: 3px;
   }
   /* The page body takes focus after navigation for screen readers. It needs no visible ring. */
@@ -46,8 +52,25 @@
 
 @utility panel {
   border: 1px solid var(--color-line);
-  border-radius: 0.75rem;
-  background: var(--color-panel);
+  border-radius: 0.625rem;
+  background: linear-gradient(160deg, #2a2150, var(--color-panel) 45%);
+}
+
+/* The cut corners and glowing brackets, stretched to any size. */
+@utility frame {
+  border: 1.75rem solid transparent;
+  border-image: url('/ui/frame.svg') 32 fill / 1.75rem;
+}
+@utility frame-steel {
+  border: 1.75rem solid transparent;
+  border-image: url('/ui/frame-steel.svg') 32 fill / 1.75rem;
+}
+
+@utility glow {
+  border: 2px solid #a87be8;
+  box-shadow:
+    0 0 1.25rem #8f5be066,
+    inset 0 0 1.5rem #8f5be033;
 }
 
 @media (prefers-reduced-motion: reduce) {

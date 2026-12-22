@@ -107,3 +107,14 @@ The owner approved the build plan, with this stack and these rules, on 22 Decemb
 
 Confirm before public launch: theme, teams or simple collections, scoring, public rooms, guest accounts, item source,
 hosting and email provider.
+
+### The look, from the owner's two pictures
+
+| Decision                                                             | Why                                                            |
+| -------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Purple and navy in one theme, cyan frames, gold for credits          | One picture was purple and the other navy, so both are blended |
+| No catalogue, inventory, search, bell or items with hour-long timers | The game has none of these. Items are only sold live in a room |
+| The label under an item is its category                              | Items have no rarity such as "epic"                            |
+| Pausing is a switch, skipping is a button                            | Skipping happens once and cannot be switched back              |
+| No credit balance outside a room                                     | Every match starts with its own budget                         |
+| The game's name is in `packages/shared/src/brand.ts` only            | Easy to change                                                 |

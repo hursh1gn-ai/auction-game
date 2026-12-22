@@ -16,11 +16,9 @@ async function startMatch(browser: Browser, name: string, numbers: Record<string
   return { host, friend, network };
 }
 const bidPanel = (page: Page) => page.getByRole('region', { name: 'Place a bid' });
-/** The first of the buttons is the smallest bid allowed. */
+/** The large button is the smallest bid allowed. */
 const smallestBid = (page: Page) =>
-  bidPanel(page)
-    .getByRole('button', { name: /^Bid [\d,]+$/ })
-    .first();
+  bidPanel(page).getByRole('button', { name: /^Place bid [\d,]+ CR$/ });
 const item = (page: Page) => page.getByRole('region', { name: 'Item' });
 
 test('two people play a whole match', async ({ browser }) => {
@@ -45,10 +43,10 @@ test('two people play a whole match', async ({ browser }) => {
   await expect(item(friend.page)).toContainText('70,000');
   // The friend sees every credit that is locked, and gets their own back.
   await expect(friend.page.getByRole('region', { name: 'Your credits' })).toContainText(
-    'Available100,000',
+    'Available100,000 CR',
   );
   await expect(host.page.getByRole('region', { name: 'Your credits' })).toContainText(
-    'Available30,000On your bid70,000',
+    'Available30,000 CRYour bid70,000 CR',
   );
   await Promise.all([expectGoodPage(host.page), expectGoodPage(friend.page)]);
 
@@ -112,11 +110,11 @@ test('a match survives a lost connection, a pause and a host who leaves', async 
   await expect(friend.page.getByText('● Live')).toBeVisible({ timeout: 10_000 });
   await expect(item(friend.page)).toContainText(host.username);
 
-  await host.page.getByRole('button', { name: 'Pause' }).click();
+  await host.page.getByRole('switch', { name: 'Pause auction' }).click();
   await expect(friend.page.getByRole('timer')).toBeVisible();
   await expect(bidPanel(friend.page)).toContainText('The host paused the auction.');
   await expect(smallestBid(friend.page)).toBeDisabled();
-  await host.page.getByRole('button', { name: 'Resume' }).click();
+  await host.page.getByRole('switch', { name: 'Pause auction' }).click();
   await smallestBid(friend.page).click();
   await expect(bidPanel(friend.page)).toContainText('You have the highest bid.');
   await expect(host.page.getByRole('button', { name: 'Skip item' })).toBeDisabled();
@@ -129,5 +127,5 @@ test('a match survives a lost connection, a pause and a host who leaves', async 
 
   await friend.page.getByRole('button', { name: 'End auction' }).click();
   await friend.page.getByRole('dialog').getByRole('button', { name: 'End auction' }).click();
-  await expect(item(friend.page)).toContainText('the last one');
+  await expect(friend.page.getByText(/^Item \d of 3, the last one$/)).toBeVisible();
 });

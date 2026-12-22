@@ -33,7 +33,7 @@ export function ProfilePage() {
       <PageTitle tab="Profile">Your profile</PageTitle>
 
       <section className="panel space-y-5 p-5 sm:p-6">
-        <h2 className="text-3xl">What other players see</h2>
+        <h2 className="text-xl">What other players see</h2>
         <fieldset className="space-y-3">
           <legend className="mb-2 font-semibold">Avatar</legend>
           <div className="grid grid-cols-4 gap-3 sm:grid-cols-8">
@@ -80,7 +80,7 @@ export function ProfilePage() {
       </section>
 
       <section className="panel space-y-4 p-5 sm:p-6">
-        <h2 className="text-3xl">Account</h2>
+        <h2 className="text-xl">Account</h2>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
           <dt className="text-muted">Username</dt>
           <dd className="min-w-0 break-words">@{me.username}</dd>
@@ -93,7 +93,7 @@ export function ProfilePage() {
       </section>
 
       <section className="panel space-y-3 p-5 sm:p-6">
-        <h2 className="text-3xl">History</h2>
+        <h2 className="text-xl">History</h2>
         <ul className="space-y-1">
           {me.role !== 'PLAYER' && (
             <li>

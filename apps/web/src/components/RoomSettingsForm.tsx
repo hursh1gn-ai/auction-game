@@ -90,7 +90,7 @@ export function RoomSettingsForm({ initial = defaults, ...form }: RoomSettingsFo
               {(
                 [
                   ['PRIVATE', 'Private', 'Only people with the room code'],
-                  ['PUBLIC', 'Public', 'Anyone, from the public rooms list'],
+                  ['PUBLIC', 'Public', 'Anyone, from the list of live rooms'],
                 ] as const
               ).map(([value, label, description]) => (
                 <label key={value} className="flex min-h-11 cursor-pointer items-center gap-3">

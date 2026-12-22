@@ -6,6 +6,7 @@ import {
 } from '@auction/shared';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { Pager } from '../../components/Pager.tsx';
+import { MuteIcon, ShieldIcon, StopIcon } from '../../components/icons.tsx';
 import { SearchBox } from '../../components/SearchBox.tsx';
 import { StaffAction } from '../../components/StaffAction.tsx';
 import { formatDate, formatTime, PageTitle } from '../../components/ui.tsx';
@@ -102,6 +103,7 @@ function Actions({ user }: { user: StaffUser }) {
         <>
           <StaffAction
             label="Mute for 1 day"
+            icon={<MuteIcon className="size-5 text-neon" />}
             title={`Mute ${name}?`}
             path={path}
             body={{ action: 'mute', hours: 24 }}
@@ -110,6 +112,7 @@ function Actions({ user }: { user: StaffUser }) {
           </StaffAction>
           <StaffAction
             label="Mute for 7 days"
+            icon={<MuteIcon className="size-5 text-neon" />}
             title={`Mute ${name}?`}
             path={path}
             body={{ action: 'mute', hours: 168 }}
@@ -121,6 +124,7 @@ function Actions({ user }: { user: StaffUser }) {
       {user.status === 'ACTIVE' && (
         <StaffAction
           label="Suspend"
+          icon={<StopIcon className="size-5 text-bad" />}
           title={`Suspend ${name}?`}
           path={path}
           body={{ action: 'suspend' }}
@@ -129,7 +133,13 @@ function Actions({ user }: { user: StaffUser }) {
         </StaffAction>
       )}
       {isAdmin && (user.status === 'ACTIVE' || user.status === 'SUSPENDED') && (
-        <StaffAction label="Ban" title={`Ban ${name}?`} path={path} body={{ action: 'ban' }}>
+        <StaffAction
+          label="Ban"
+          icon={<StopIcon className="size-5 text-bad" />}
+          title={`Ban ${name}?`}
+          path={path}
+          body={{ action: 'ban' }}
+        >
           They are signed out now. Only an admin can lift a ban.
         </StaffAction>
       )}
@@ -150,6 +160,7 @@ function Actions({ user }: { user: StaffUser }) {
             <StaffAction
               key={role}
               label={`Make ${roles[role].toLowerCase()}`}
+              icon={<ShieldIcon className="size-5 text-accent-strong" />}
               title={`Make ${name} ${role === 'ADMIN' ? 'an' : 'a'} ${roles[role].toLowerCase()}?`}
               path={path}
               body={{ action: 'set-role', role }}
@@ -172,35 +183,40 @@ export function PlayerPage() {
   const { user, log, reports } = query.data;
   return (
     <div className="max-w-3xl space-y-6">
-      <div>
-        <PageTitle tab={user.displayName}>
-          <span className="break-words">{user.displayName}</span>
-        </PageTitle>
-        <p className="text-muted">@{user.username}</p>
-      </div>
-      <dl className="panel grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 p-5">
-        <dt className="text-muted">Role</dt>
-        <dd>{roles[user.role]}</dd>
-        <dt className="text-muted">Account</dt>
-        <dd className={user.status === 'ACTIVE' ? '' : 'text-gold'}>{statuses[user.status]}</dd>
-        {user.chatMutedUntil && (
-          <>
-            <dt className="text-muted">Muted until</dt>
-            <dd>{formatTime(user.chatMutedUntil)}</dd>
-          </>
-        )}
-        <dt className="text-muted">Joined</dt>
-        <dd>{formatDate(user.createdAt)}</dd>
-        <dt className="text-muted">Last seen</dt>
-        <dd>{formatTime(user.lastSeenAt)}</dd>
-      </dl>
+      <section className="panel space-y-4 p-5" aria-label="Account">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <PageTitle tab={user.displayName}>
+              <span className="break-words">{user.displayName}</span>
+            </PageTitle>
+            <p className="text-muted">@{user.username}</p>
+          </div>
+          <p className="rounded-full bg-raised px-3 py-1 text-sm font-semibold">
+            {roles[user.role]}
+          </p>
+        </div>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
+          <dt className="text-muted">Account</dt>
+          <dd className={user.status === 'ACTIVE' ? '' : 'text-gold'}>{statuses[user.status]}</dd>
+          {user.chatMutedUntil && (
+            <>
+              <dt className="text-muted">Muted until</dt>
+              <dd>{formatTime(user.chatMutedUntil)}</dd>
+            </>
+          )}
+          <dt className="text-muted">Joined</dt>
+          <dd>{formatDate(user.createdAt)}</dd>
+          <dt className="text-muted">Last seen</dt>
+          <dd>{formatTime(user.lastSeenAt)}</dd>
+        </dl>
+      </section>
       <Actions user={user} />
       <section className="space-y-3">
-        <h2 className="text-3xl">Staff actions on this account</h2>
+        <h2 className="text-xl">Staff actions on this account</h2>
         <LogList entries={log} />
       </section>
       <section className="space-y-3">
-        <h2 className="text-3xl">Reports about them</h2>
+        <h2 className="text-xl">Reports about them</h2>
         {reports.length === 0 && <p className="text-muted">None.</p>}
         {reports.map((report) => (
           <ReportCard key={report.id} report={report} />

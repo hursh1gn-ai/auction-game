@@ -1,3 +1,4 @@
+import { overviewSchema } from '@auction/shared';
 import { NavLink, Route, Routes } from 'react-router';
 import { useMe } from '../../useMe.ts';
 import { NotFoundPage } from '../NotFound.tsx';
@@ -8,6 +9,7 @@ import { OverviewPage } from './Overview.tsx';
 import { PlayerPage, PlayersPage } from './Players.tsx';
 import { ReportsPage } from './Reports.tsx';
 import { RoomInspectPage, RoomsPage } from './Rooms.tsx';
+import { useStaffQuery } from './useStaffQuery.ts';
 
 const tabs = [
   { to: '/admin', label: 'Overview' },
@@ -22,22 +24,25 @@ const tabs = [
 /** The server checks every request again. Hiding pages here only avoids dead ends. */
 export default function AdminPages() {
   const { role } = useMe();
+  const overview = useStaffQuery('overview', overviewSchema, 15_000);
   if (role === 'PLAYER') return <NotFoundPage />;
   const isAdmin = role === 'ADMIN';
+  const open = overview.data?.openReports;
   return (
     <div className="space-y-6">
       <nav aria-label="Staff tools">
-        <ul className="flex flex-wrap gap-1">
+        <ul className="flex overflow-x-auto border-b border-line px-0.5">
           {tabs
             .filter((tab) => isAdmin || !tab.adminOnly)
             .map(({ to, label }) => (
-              <li key={to}>
+              <li key={to} className="shrink-0">
                 <NavLink
                   to={to}
                   end={to === '/admin'}
-                  className="inline-flex min-h-11 items-center rounded-lg px-3 font-medium text-muted hover:text-text aria-[current=page]:bg-raised aria-[current=page]:text-accent-strong"
+                  className="inline-flex min-h-12 items-center border-b-3 border-transparent px-2.5 font-medium sm:px-4 text-muted -outline-offset-3! hover:text-text aria-[current=page]:border-accent-hover aria-[current=page]:text-accent-strong"
                 >
                   {label}
+                  {to === '/admin/reports' && Boolean(open) && ` (${open})`}
                 </NavLink>
               </li>
             ))}

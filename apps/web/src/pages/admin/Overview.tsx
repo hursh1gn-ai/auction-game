@@ -37,7 +37,7 @@ export function OverviewPage() {
                 label
               )}
             </dt>
-            <dd className="font-display text-4xl font-bold tabular-nums">{value}</dd>
+            <dd className="text-3xl font-bold tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>

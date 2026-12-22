@@ -499,7 +499,9 @@ describe('host controls', () => {
     expect((await finishStep(roomId, closed)).status).toBe('COMPLETED');
     const results = await service.results(match.id, host.id);
     expect(results.notOffered.map((i) => i.number)).toEqual([2, 3]);
-    expect(results.players[0]?.purchases).toHaveLength(1);
+    // Listed by rank, and a buyer can make a loss.
+    const buyer = results.players.find((p) => p.userId === host.id);
+    expect(buyer?.purchases).toHaveLength(1);
   });
 });
 
@@ -516,7 +518,8 @@ describe('absence', () => {
     // The one who left may start something new, and can still see how it ended.
     expect(await service.current(host.id)).toBeNull();
     await playToEnd(roomId, friend);
-    expect((await service.results(match.id, host.id)).players[0]?.purchases).toHaveLength(1);
+    const { players } = await service.results(match.id, host.id);
+    expect(players.find((p) => p.userId === host.id)?.purchases).toHaveLength(1);
     await checkBooks(roomId);
   });
 

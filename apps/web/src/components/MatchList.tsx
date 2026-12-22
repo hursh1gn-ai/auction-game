@@ -12,9 +12,7 @@ export function MatchList({ matches }: { matches: MatchHistory['rows'] }) {
             className="panel flex flex-wrap items-center justify-between gap-x-6 gap-y-2 p-4 transition-colors hover:border-accent-strong"
           >
             <span className="min-w-0">
-              <span className="block font-display text-2xl font-bold break-words">
-                {match.roomName}
-              </span>
+              <span className="block text-2xl font-bold break-words">{match.roomName}</span>
               <span className="block text-sm break-words text-muted">
                 {formatDate(match.completedAt)}, classic auction with {match.players.join(', ')}
                 {match.left && '. You left early'}

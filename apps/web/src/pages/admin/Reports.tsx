@@ -7,7 +7,15 @@ import {
 import { Link, useSearchParams } from 'react-router';
 import { Pager } from '../../components/Pager.tsx';
 import { StaffAction } from '../../components/StaffAction.tsx';
-import { formatTime, PageTitle, textLink } from '../../components/ui.tsx';
+import { WarningIcon } from '../../components/icons.tsx';
+import {
+  formatTime,
+  PageTitle,
+  primaryButton,
+  resolveButton,
+  secondaryButton,
+  textLink,
+} from '../../components/ui.tsx';
 import { pageFrom } from '../../pageFrom.ts';
 import { useStaffQuery } from './useStaffQuery.ts';
 import { Waiting } from './Waiting.tsx';
@@ -19,12 +27,15 @@ export function ReportCard({ report }: { report: StaffReport }) {
   return (
     <article
       aria-label={`Report about ${target.username}`}
-      className={`panel space-y-3 p-4 sm:p-5 ${report.severity === 'HIGH' && report.status === 'OPEN' ? 'border-gold' : ''}`}
+      className={`panel space-y-3 p-4 sm:p-5 ${report.severity === 'HIGH' && report.status === 'OPEN' ? 'border-[#8a4a63]!' : ''}`}
     >
       <div>
-        <h2 className="text-2xl">
+        <h2
+          className={`flex items-center gap-2 text-lg ${report.severity === 'HIGH' ? 'text-bad' : ''}`}
+        >
+          <WarningIcon className="size-5" />
           {reportReasonLabels[report.reason]}
-          {report.severity === 'HIGH' && <span className="text-gold"> (urgent)</span>}
+          {report.severity === 'HIGH' && ' (urgent)'}
         </h2>
         <p className="break-words text-muted">
           <Link to={`/admin/players/${target.id}`} className={textLink}>
@@ -37,7 +48,7 @@ export function ReportCard({ report }: { report: StaffReport }) {
         </p>
       </div>
       {message && (
-        <blockquote className="border-l-2 border-field-line pl-3 break-words">
+        <blockquote className="rounded-lg bg-raised px-4 py-3 break-words">
           {message.text}
           {message.hidden && <span className="text-muted"> (hidden)</span>}
         </blockquote>
@@ -56,6 +67,7 @@ export function ReportCard({ report }: { report: StaffReport }) {
           )}
           <StaffAction
             label="Resolve"
+            className={resolveButton}
             title="Resolve this report?"
             path={`reports/${report.id}`}
             body={{ status: 'RESOLVED' }}
@@ -94,10 +106,11 @@ export function ReportsPage() {
             key={value}
             type="button"
             aria-pressed={value === status}
-            className="min-h-11 rounded-lg border border-field-line px-4 font-medium aria-pressed:border-accent aria-pressed:bg-raised"
+            className={value === status ? primaryButton : secondaryButton}
             onClick={() => setParams({ status: value })}
           >
             {labels[value]}
+            {value === status && query.data && ` (${query.data.total})`}
           </button>
         ))}
       </div>

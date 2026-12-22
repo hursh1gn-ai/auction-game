@@ -81,7 +81,7 @@ test('public rooms can be found and joined, and the host can close them', async 
   await expect(player(visitor.page, host.username)).toBeVisible();
 
   await visitor.page.goto('/dashboard');
-  await visitor.page.getByRole('link', { name: 'Return to your room' }).click();
+  await visitor.page.getByRole('link', { name: 'Enter room' }).click();
   await expect(player(visitor.page, host.username)).toBeVisible();
 
   await host.page.getByRole('button', { name: 'Close room' }).click();

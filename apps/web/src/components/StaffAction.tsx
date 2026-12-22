@@ -13,6 +13,8 @@ export function StaffAction({
   path,
   body,
   onDone,
+  className = secondaryButton,
+  icon,
   children,
 }: {
   label: string;
@@ -21,13 +23,17 @@ export function StaffAction({
   path: string;
   body?: Record<string, unknown>;
   onDone?: (answer: unknown) => void;
+  /** The look of the first button. */
+  className?: string;
+  icon?: ReactNode;
   children?: ReactNode;
 }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={secondaryButton} onClick={() => setOpen(true)}>
+      <button type="button" className={className} onClick={() => setOpen(true)}>
+        {icon}
         {label}
       </button>
       {open && (

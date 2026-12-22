@@ -8,6 +8,8 @@ export function ConfirmButton(props: {
   confirmLabel: string;
   cancelLabel: string;
   disabled: boolean;
+  /** The look of the first button. */
+  className?: string;
   onConfirm: () => void;
   children: ReactNode;
 }) {
@@ -17,7 +19,7 @@ export function ConfirmButton(props: {
     <>
       <button
         type="button"
-        className={secondaryButton}
+        className={props.className ?? secondaryButton}
         disabled={props.disabled}
         onClick={() => dialog.current?.showModal()}
       >
@@ -28,7 +30,7 @@ export function ConfirmButton(props: {
         aria-labelledby={titleId}
         className="panel m-auto max-w-sm space-y-4 p-6 text-text backdrop:bg-black/70"
       >
-        <h2 id={titleId} className="text-3xl">
+        <h2 id={titleId} className="text-xl">
           {props.title}
         </h2>
         <p>{props.children}</p>

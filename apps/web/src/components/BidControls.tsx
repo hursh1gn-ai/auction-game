@@ -1,7 +1,7 @@
 import type { BidReply, MatchView } from '@auction/shared';
 import { type FormEvent, useState } from 'react';
 import { controlClass } from './Form.tsx';
-import { formatCredits, formatNumber, primaryButton, secondaryButton } from './ui.tsx';
+import { formatCr, formatNumber, primaryButton, secondaryButton } from './ui.tsx';
 
 /** Give it the item's id as a key, so nothing typed for one item is carried to the next. */
 export function BidControls({
@@ -52,7 +52,9 @@ export function BidControls({
   }
 
   const blocked = sending || !live || closing || leading || match.pausedRemainingMs !== null;
-  const raises = [minimum + increment * 5, minimum + increment * 20];
+  const base = item.bids[0]?.amount ?? item.startingPrice;
+  /** One step up is the large button, so these are the bigger ones. */
+  const raises = [2, 5, 10].map((steps) => increment * steps);
   const note = refusal
     ? { text: refusal.message, color: 'text-bad' }
     : !live
@@ -65,49 +67,54 @@ export function BidControls({
             ? { text: 'The next bid is more than you have available.', color: 'text-gold' }
             : outbid
               ? { text: '! You have been outbid.', color: 'text-gold' }
-              : { text: `You have ${formatCredits(available)} to bid.`, color: 'text-muted' };
+              : { text: `You have ${formatCr(available)} available to bid.`, color: '' };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5 md:space-y-3">
       <p role="status" className={`font-medium ${note.color}`}>
         {note.text}
       </p>
-      <div className="grid grid-cols-[2fr_1fr_1fr] gap-2">
-        <button
-          type="button"
-          className={`${primaryButton} px-2! text-lg`}
-          disabled={blocked || minimum > available}
-          onClick={() => void send(minimum)}
-        >
-          Bid {formatNumber(minimum)}
-        </button>
-        {raises.map((amount) => (
+      <button
+        type="button"
+        className={`${primaryButton} w-full text-lg uppercase`}
+        disabled={blocked || minimum > available}
+        onClick={() => void send(minimum)}
+      >
+        Place bid {formatCr(minimum)}
+      </button>
+      <div className="grid grid-cols-[auto_auto_minmax(0,1fr)] gap-2 sm:grid-cols-[auto_auto_auto_minmax(0,1fr)] md:gap-3">
+        {raises.map((raise, index) => (
           <button
-            key={amount}
+            key={raise}
             type="button"
-            className={`${secondaryButton} px-1!`}
-            disabled={blocked || amount > available}
-            aria-label={`Bid ${formatNumber(amount)}`}
-            onClick={() => void send(amount)}
+            className={`${secondaryButton} min-w-16 px-2! sm:min-w-20 ${index === 0 ? 'max-sm:hidden' : ''}`}
+            disabled={blocked || base + raise > available}
+            aria-label={`+${formatNumber(raise)}, bid ${formatCr(base + raise)}`}
+            onClick={() => void send(base + raise)}
           >
-            {formatNumber(amount)}
+            +{formatNumber(raise)}
           </button>
         ))}
+        <form noValidate onSubmit={submit} className="flex">
+          <input
+            aria-label="Your own amount"
+            placeholder="Your amount"
+            inputMode="numeric"
+            autoComplete="off"
+            className={`${controlClass} min-w-0 rounded-r-none border-r-0`}
+            value={custom}
+            onChange={(event) => setCustom(event.target.value)}
+          />
+          <button
+            type="submit"
+            aria-label="Bid this amount"
+            className={`${secondaryButton} rounded-l-none border-field-line! px-3!`}
+            disabled={blocked || custom === ''}
+          >
+            Bid
+          </button>
+        </form>
       </div>
-      <form noValidate onSubmit={submit} className="grid grid-cols-[1fr_auto] gap-2">
-        <input
-          aria-label="Your own amount"
-          placeholder="Your own amount"
-          inputMode="numeric"
-          autoComplete="off"
-          className={controlClass}
-          value={custom}
-          onChange={(event) => setCustom(event.target.value)}
-        />
-        <button type="submit" className={secondaryButton} disabled={blocked || custom === ''}>
-          Bid this amount
-        </button>
-      </form>
     </div>
   );
 }

@@ -45,13 +45,10 @@ test('people chat, mute and block each other, and others watch', async ({ browse
   const watcher = await newPlayer(browser);
   await join(watcher.page, code, 'Watch');
   await expect(watcher.page.getByText('You are watching. Only the players can bid.')).toBeVisible();
-  await expect(watcher.page.getByRole('button', { name: /^Bid/ })).toHaveCount(0);
+  await expect(watcher.page.getByRole('button', { name: /bid/i })).toHaveCount(0);
   await expect(watcher.page.getByRole('region', { name: 'Chat' })).toHaveCount(0);
   await expect(friend.page.getByText('1 person is watching.')).toBeVisible();
-  await friend.page
-    .getByRole('button', { name: /^Bid [\d,]+$/ })
-    .first()
-    .click();
+  await friend.page.getByRole('button', { name: /^Place bid/ }).click();
   await expect(watcher.page.getByRole('region', { name: 'Item' })).toContainText(friend.username);
   await Promise.all([expectGoodPage(watcher.page), expectGoodPage(friend.page)]);
   await watcher.page.getByRole('link', { name: 'Stop watching' }).click();
@@ -85,7 +82,7 @@ test('a report reaches a moderator, who hides the message and suspends', async (
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Items' })).toHaveCount(0);
   await expectGoodPage(page);
-  await page.getByRole('link', { name: 'Reports', exact: true }).click();
+  await page.getByRole('link', { name: /^Reports/ }).click();
   const report = page.getByRole('article', { name: `Report about ${friend.username}` });
   await expect(report).toContainText('awful words');
   await expectGoodPage(page);

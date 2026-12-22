@@ -28,21 +28,37 @@ export function Countdown({
     ? Math.ceil((match.pausedRemainingMs ?? 0) / 1000)
     : (secondsUntil(match.dueAt, now) ?? 0);
   const low = !paused && seconds <= 5;
+  const left = Math.min(1, seconds / config.timerSeconds);
   return (
-    <div>
-      <p className="text-sm text-muted">{paused ? 'Paused with' : 'Time left'}</p>
-      <p
-        role="timer"
-        className={`font-display text-5xl leading-none font-bold tabular-nums sm:text-6xl ${low ? 'text-bad' : ''}`}
-      >
-        {seconds === 0 ? 'Closing' : `${seconds}s`}
-      </p>
-      <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-raised">
-        <div
-          className={`h-full rounded-full ${low ? 'bg-bad' : 'bg-accent'}`}
-          style={{ width: `${Math.min(100, (seconds / config.timerSeconds) * 100)}%` }}
-        />
+    <div className="flex items-center justify-between gap-2">
+      <div className="min-w-0">
+        <p className="text-sm text-muted">{paused ? 'Paused with' : 'Time left'}</p>
+        <p
+          role="timer"
+          className={`font-bold tabular-nums ${seconds === 0 ? 'text-xl sm:text-3xl' : 'text-2xl sm:text-4xl'} ${low ? 'text-bad' : ''}`}
+        >
+          {seconds === 0 ? 'Closing' : `${seconds}s`}
+        </p>
       </div>
+      <svg
+        viewBox="0 0 80 80"
+        aria-hidden="true"
+        className={`size-14 shrink-0 -rotate-90 sm:size-20 ${low ? 'text-bad' : 'text-neon'}`}
+      >
+        <circle cx="40" cy="40" r="34" fill="none" stroke="var(--color-line)" strokeWidth="8" />
+        <circle
+          cx="40"
+          cy="40"
+          r="34"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="8"
+          strokeLinecap="round"
+          pathLength="1"
+          strokeDasharray={`${left} 1`}
+          opacity={left === 0 ? 0 : 1}
+        />
+      </svg>
       <p role="status" className="sr-only">
         {!paused && seconds <= 5 && seconds > 0
           ? '5 seconds left'

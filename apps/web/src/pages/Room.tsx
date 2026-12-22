@@ -1,18 +1,26 @@
-import { type Participant, roomViewSchema, type RoomView, startBlockers } from '@auction/shared';
+import {
+  APP_NAME,
+  type Participant,
+  roomViewSchema,
+  type RoomView,
+  startBlockers,
+} from '@auction/shared';
 import { useMutation } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { type ReactNode, useContext, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { api, post } from '../api.ts';
 import { AuctionRoom } from '../components/AuctionRoom.tsx';
 import { Avatar } from '../components/Avatar.tsx';
 import { ConfirmButton } from '../components/ConfirmButton.tsx';
-import { Results } from '../components/Results.tsx';
 import { ChatPanel } from '../components/ChatPanel.tsx';
 import { type ChosenPerson, OptionsButton, PersonDialog } from '../components/PersonDialog.tsx';
 import { RoomRules } from '../components/RoomRules.tsx';
 import { RoomSettingsForm } from '../components/RoomSettingsForm.tsx';
 import { ShareCode } from '../components/ShareCode.tsx';
 import {
+  dangerButton,
+  formatCr,
   Loading,
   messageFor,
   Notice,
@@ -20,6 +28,7 @@ import {
   primaryButton,
   secondaryButton,
 } from '../components/ui.tsx';
+import { HeaderSlot } from '../headerSlot.ts';
 import { useMe } from '../useMe.ts';
 import { type Connection, useRoom } from '../useRoom.ts';
 
@@ -42,7 +51,10 @@ function ConnectionStatus({
 }) {
   if (connection === 'live') {
     return (
-      <p role="status" className="font-medium text-good">
+      <p
+        role="status"
+        className="shrink-0 rounded-md border border-[#2f8a56] bg-[#174a34] px-2 py-0.5 text-sm font-semibold text-good uppercase"
+      >
         <span aria-hidden="true">● </span>Live
       </p>
     );
@@ -165,7 +177,7 @@ function Lobby({
   if (editing && isHost && !checking) {
     return (
       <section className="panel max-w-2xl space-y-5 p-5 sm:p-6">
-        <h2 className="text-3xl">Room settings</h2>
+        <h2 className="text-xl">Room settings</h2>
         <p className="text-muted">Saving asks everyone to mark themselves ready again.</p>
         <RoomSettingsForm
           initial={{ name: room.name, visibility: room.visibility, config: room.config }}
@@ -211,7 +223,7 @@ function Lobby({
           </section>
         )}
         <section className="panel p-5 sm:p-6">
-          <h2 className="text-3xl">
+          <h2 className="text-xl">
             Players{' '}
             <span className="text-muted">
               {room.participants.length} of {room.config.maxParticipants}
@@ -240,7 +252,7 @@ function Lobby({
         </section>
         {isHost && (
           <section className="panel space-y-4 p-5 sm:p-6">
-            <h2 className="text-3xl">Start the match</h2>
+            <h2 className="text-xl">Start the match</h2>
             {blockers.length > 0 ? (
               <ul className="space-y-1">
                 {blockers.map((blocker) => (
@@ -281,7 +293,7 @@ function Lobby({
           </section>
         )}
         <section className="panel space-y-4 p-5 sm:p-6">
-          <h2 className="text-3xl">Rules</h2>
+          <h2 className="text-xl">Rules</h2>
           <RoomRules config={room.config} category={room.categoryName} />
           {isHost && (
             <>
@@ -314,6 +326,7 @@ function Lobby({
               title="Close this room?"
               confirmLabel="Close room for everyone"
               cancelLabel="Keep it open"
+              className={dangerButton}
               disabled={busy}
               onConfirm={() => exit.mutate('close')}
             >
@@ -333,6 +346,7 @@ export function RoomPage() {
 
 function OpenRoom({ roomId }: { roomId: string }) {
   const me = useMe();
+  const slot = useContext(HeaderSlot);
   const followed = useRoom(roomId, me.id);
   const { room, connection, refusal, departure, receive, reconnect } = followed;
   const [person, setPerson] = useState<ChosenPerson | null>(null);
@@ -369,15 +383,42 @@ function OpenRoom({ roomId }: { roomId: string }) {
       onChoose={setPerson}
     />
   );
-  if (room.match && room.status === 'COMPLETED') return <Results matchId={room.match.id} />;
+  if (room.match && room.status === 'COMPLETED') {
+    return <Navigate to={`/matches/${room.match.id}`} replace />;
+  }
+  const seat = room.match?.players.find((p) => p.userId === me.id);
+  const lastItem =
+    room.match && (room.match.ending || room.match.item.number === room.match.itemCount);
+  const header = (
+    <>
+      <div className="min-w-0 flex-1 border-line sm:border-l sm:pl-5">
+        <title>{`${room.name} · ${APP_NAME}`}</title>
+        <div className="flex items-center gap-3">
+          <h1 className="truncate text-lg sm:text-xl">{room.name}</h1>
+          {live && <ConnectionStatus connection={connection} onRetry={reconnect} />}
+        </div>
+        <p className="truncate text-sm text-muted">
+          {room.match
+            ? `Item ${room.match.item.number} of ${room.match.itemCount}${lastItem ? ', the last one' : ''}`
+            : 'Waiting to start'}
+        </p>
+      </div>
+      <Avatar name={me.avatarKey} className="size-10" />
+      <div className="hidden max-w-48 min-w-0 md:block">
+        <p className="truncate font-semibold">
+          {me.displayName}
+          {room.hostUserId === me.id && ' (host)'}
+        </p>
+        <p className="text-sm text-muted tabular-nums">
+          {seat ? formatCr(seat.available) : room.match ? 'Watching' : `@${me.username}`}
+        </p>
+      </div>
+    </>
+  );
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <PageTitle tab={room.name}>
-          <span className="break-words">{room.name}</span>
-        </PageTitle>
-        <ConnectionStatus connection={connection} onRetry={reconnect} />
-      </div>
+      {slot && createPortal(header, slot)}
+      {!live && <ConnectionStatus connection={connection} onRetry={reconnect} />}
       {!room.match ? (
         <Lobby room={room} live={live} receive={receive} onChoose={setPerson} chat={chat} />
       ) : (

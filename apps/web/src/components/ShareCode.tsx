@@ -1,5 +1,6 @@
 import { formatJoinCode } from '@auction/shared';
 import { useCopy } from '../useCopy.ts';
+import { CopyIcon, LinkIcon } from './icons.tsx';
 import { secondaryButton } from './ui.tsx';
 
 export function ShareCode({ code }: { code: string }) {
@@ -11,25 +12,30 @@ export function ShareCode({ code }: { code: string }) {
 
   return (
     <div className="space-y-3">
-      <p className="text-muted">Room code</p>
-      <p className="font-display text-5xl font-bold tracking-wider text-gold select-all">{shown}</p>
-      <div className="flex flex-wrap gap-3">
+      <h2 className="text-lg">Invite friends</h2>
+      <p className="text-sm text-muted">Room code</p>
+      <p className="rounded-lg border border-edge bg-raised px-2 py-3 text-center text-3xl font-bold tracking-wide text-gold select-all">
+        {shown}
+      </p>
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          className={secondaryButton}
+          className={`${secondaryButton} flex-1 px-3! whitespace-nowrap`}
           onClick={() => void copy(shown, 'Code copied.')}
         >
+          <CopyIcon className="size-5" />
           Copy code
         </button>
         <button
           type="button"
-          className={secondaryButton}
+          className={`${secondaryButton} flex-1 px-3! whitespace-nowrap`}
           onClick={() => void copy(link, 'Invite link copied.')}
         >
+          <LinkIcon className="size-5" />
           Copy invite link
         </button>
       </div>
-      <p role="status" className="min-h-6 text-sm text-muted">
+      <p role="status" className="text-sm text-muted">
         {message}
       </p>
     </div>

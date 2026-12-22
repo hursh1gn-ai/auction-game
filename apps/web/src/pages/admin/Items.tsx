@@ -205,7 +205,7 @@ function ItemEditor({ item }: { item?: StaffItem }) {
         </Form>
       </section>
       <section className="panel space-y-4 p-5 sm:p-6">
-        <h2 className="text-3xl">Add a category</h2>
+        <h2 className="text-xl">Add a category</h2>
         <FieldsForm
           schema={categoryInputSchema}
           fields={[{ name: 'name', label: 'Category name', id: 'field-category-name' }]}

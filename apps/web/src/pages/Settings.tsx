@@ -43,7 +43,7 @@ export function SettingsPage() {
       <PageTitle tab="Settings">Settings</PageTitle>
 
       <section className="panel space-y-4 p-5 sm:p-6">
-        <h2 className="text-3xl">Display</h2>
+        <h2 className="text-xl">Display</h2>
         <label className="flex min-h-11 cursor-pointer items-center gap-3">
           <input
             type="checkbox"
@@ -63,7 +63,7 @@ export function SettingsPage() {
       </section>
 
       <section className="panel space-y-4 p-5 sm:p-6">
-        <h2 className="text-3xl">Blocked players</h2>
+        <h2 className="text-xl">Blocked players</h2>
         <p className="text-muted">
           You do not see their chat messages. To block someone, open the options next to their name
           in a room.
@@ -100,7 +100,7 @@ export function SettingsPage() {
       </section>
 
       <section className="panel space-y-4 p-5 sm:p-6">
-        <h2 className="text-3xl">Change password</h2>
+        <h2 className="text-xl">Change password</h2>
         <FieldsForm
           schema={changePasswordSchema}
           fields={[
@@ -128,7 +128,7 @@ export function SettingsPage() {
       </section>
 
       <section className="panel space-y-4 p-5 sm:p-6">
-        <h2 className="text-3xl">Sign out</h2>
+        <h2 className="text-xl">Sign out</h2>
         <button
           type="button"
           className={secondaryButton}

@@ -11,7 +11,17 @@ import { Countdown, secondsUntil, useServerTime } from './Countdown.tsx';
 import { ItemImage } from './ItemImage.tsx';
 import { type ChosenPerson, OptionsButton } from './PersonDialog.tsx';
 import { ShareCode } from './ShareCode.tsx';
-import { formatCredits, formatNumber, messageFor, Notice, secondaryButton } from './ui.tsx';
+import { EyeIcon } from './icons.tsx';
+import {
+  badge,
+  dangerButton,
+  formatCr,
+  formatCredits,
+  formatNumber,
+  messageFor,
+  Notice,
+  secondaryButton,
+} from './ui.tsx';
 
 function Player({
   player,
@@ -31,27 +41,36 @@ function Player({
   const facts = [
     isHost && 'Host',
     away,
+    leading && '✓ Leading',
     player.itemsWon > 0 && `${player.itemsWon} ${player.itemsWon === 1 ? 'item' : 'items'} won`,
   ].filter(Boolean);
   return (
-    <li className="flex items-center gap-3 py-2.5">
-      <Avatar name={player.avatarKey} className={`size-9 ${away ? 'opacity-50' : ''}`} />
+    <li className="flex min-h-14 items-center gap-2 sm:gap-3">
+      <Avatar name={player.avatarKey} className={`size-10 ${away ? 'opacity-50' : ''}`} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">
           {player.displayName}
-          {isMe && <span className="font-normal text-muted"> (you)</span>}
+          {isMe && <span className="font-normal"> (you)</span>}
         </p>
-        <p className="text-sm text-muted">{facts.join(', ')}</p>
+        {facts.length > 0 && (
+          <p className={`text-sm ${leading ? 'text-good' : 'text-muted'}`}>{facts.join(', ')}</p>
+        )}
       </div>
-      <div className="text-right">
-        <p className="font-semibold tabular-nums">{formatNumber(player.available)}</p>
-        <p className={`text-sm ${leading ? 'text-good' : 'text-muted'}`}>
-          {leading ? '✓ Leading' : 'available'}
-        </p>
-      </div>
-      {onOptions && !isMe && <OptionsButton name={player.displayName} onClick={onOptions} />}
+      <p className="font-semibold tabular-nums">{formatCr(player.available)}</p>
+      {onOptions &&
+        (isMe ? (
+          <span className="hidden w-11 sm:block" />
+        ) : (
+          <OptionsButton name={player.displayName} onClick={onOptions} />
+        ))}
     </li>
   );
+}
+
+/** "10s ago", from the server's clock. */
+function ago(iso: string, now: number) {
+  const seconds = Math.max(0, Math.floor((now - Date.parse(iso)) / 1000));
+  return seconds < 60 ? `${seconds}s ago` : `${Math.floor(seconds / 60)}m ago`;
 }
 
 export function AuctionRoom({
@@ -79,6 +98,7 @@ export function AuctionRoom({
   const { item, players } = match;
   const { snapshot, bids } = item;
   const highest = bids[0];
+  const leader = players.find((p) => p.userId === highest?.userId);
   const mine = players.find((p) => p.userId === me.id);
   /** Spectators see everything here except the controls and the chat. */
   const seated = room.participants.some((p) => p.userId === me.id);
@@ -104,43 +124,46 @@ export function AuctionRoom({
 
   return (
     <div
-      className={`grid items-start gap-5 lg:grid-cols-[3fr_2fr] ${seated ? 'max-md:pb-44' : ''}`}
+      className={`grid items-start gap-4 sm:gap-5 lg:grid-cols-[1.65fr_1fr] ${seated ? 'max-md:pb-44' : ''}`}
     >
-      <div className="space-y-5">
-        <section className="panel overflow-hidden" aria-label="Item">
-          <div className="grid grid-cols-[2fr_3fr] sm:grid-cols-2">
-            <ItemImage item={snapshot} className="h-full" />
-            <div className="space-y-1 p-4 sm:p-5">
-              <p className="text-sm text-muted">
-                Item {item.number} of {match.itemCount}
-                {match.ending && ', the last one'}
-              </p>
-              <h2 className="text-2xl sm:text-4xl">{snapshot.name}</h2>
-              <p className="text-sm text-muted">{snapshot.category.name}</p>
-              <p className="hidden pt-2 sm:block">{snapshot.description}</p>
+      <div className="min-w-0 space-y-4 sm:space-y-5">
+        <section className="panel overflow-hidden sm:p-5" aria-label="Item">
+          <div className="sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] sm:gap-5">
+            <div className="grid place-items-center bg-[radial-gradient(circle,#5b2fa8,#1c1539_75%)] py-3 sm:bg-none sm:p-0">
+              <ItemImage
+                item={snapshot}
+                className="rounded-lg glow max-sm:h-36! max-sm:w-auto! sm:rounded-xl"
+              />
+            </div>
+            <div className="space-y-2 px-4 pt-3 sm:p-0">
+              <h2 className="text-xl break-words sm:text-2xl">{snapshot.name}</h2>
+              <p className={badge}>{snapshot.category.name}</p>
+              <p className="hidden sm:block">{snapshot.description}</p>
               {item.valueHint && (
-                <p className="pt-2 text-sm sm:text-base">
+                <p>
                   <span className="text-muted">Secretly worth</span>{' '}
-                  <strong className="tabular-nums">
+                  <strong className="whitespace-nowrap tabular-nums">
                     {formatNumber(item.valueHint.low)} to {formatNumber(item.valueHint.high)}
                   </strong>
                 </p>
               )}
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4 border-t border-line p-4 sm:p-5">
-            <div role="status" className="min-w-0">
+          <div className="grid grid-cols-2 divide-x divide-line p-4 pt-3 sm:mt-5 sm:border-t sm:border-line sm:p-0 sm:pt-5">
+            <div role="status" className="min-w-0 pr-3">
               <p className="text-sm text-muted">
                 {open ? (highest ? 'Highest bid' : 'Starts at') : highest ? 'Sold for' : 'Result'}
               </p>
-              <p className="font-display text-4xl leading-none font-bold text-gold tabular-nums sm:text-6xl">
-                {highest || open ? formatNumber(highest?.amount ?? item.startingPrice) : 'Unsold'}
+              <p className="text-2xl font-bold whitespace-nowrap text-gold tabular-nums sm:text-4xl">
+                {highest || open ? formatCr(highest?.amount ?? item.startingPrice) : 'Unsold'}
               </p>
-              <p className="mt-2 truncate font-medium">
+              <p className="mt-1 flex items-center gap-2 truncate text-sm sm:text-base">
                 {highest ? (
                   <>
-                    {open ? '' : 'to '}
-                    <span className={highest.userId === me.id ? 'text-good' : ''}>
+                    {leader && <Avatar name={leader.avatarKey} className="size-6" />}
+                    <span
+                      className={`truncate ${highest.userId === me.id ? 'font-semibold text-good' : ''}`}
+                    >
                       {nameOf(highest)}
                     </span>
                   </>
@@ -149,124 +172,152 @@ export function AuctionRoom({
                 )}
               </p>
             </div>
-            {open ? (
-              <Countdown match={match} config={room.config} now={now} />
-            ) : (
-              <div>
-                <p className="text-sm text-muted">{last ? 'Results in' : 'Next item in'}</p>
-                <p className="font-display text-5xl leading-none font-bold tabular-nums sm:text-6xl">
-                  {paused ? 'Paused' : `${seconds ?? 0}s`}
-                </p>
-              </div>
-            )}
+            <div className="min-w-0 pl-3 sm:pl-5">
+              {open ? (
+                <Countdown match={match} config={room.config} now={now} />
+              ) : (
+                <>
+                  <p className="text-sm text-muted">{last ? 'Results in' : 'Next item in'}</p>
+                  <p className="text-2xl font-bold tabular-nums sm:text-4xl">
+                    {paused ? 'Paused' : `${seconds ?? 0}s`}
+                  </p>
+                </>
+              )}
+            </div>
           </div>
         </section>
 
         {/* On phones the controls stay within thumb reach, above the navigation. */}
         {seated ? (
-          <section
-            aria-label="Place a bid"
-            className="panel p-4 max-md:fixed max-md:inset-x-0 max-md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] max-md:z-10 max-md:mb-0 max-md:rounded-none max-md:border-x-0 max-md:py-3 sm:p-5"
-          >
-            {open ? (
-              <BidControls
-                key={item.id}
-                match={match}
-                increment={room.config.defaultBidIncrement}
-                userId={me.id}
-                live={live}
-                closing={seconds === 0}
-                placeBid={placeBid}
-              />
-            ) : (
-              <p className="font-medium">
-                {!highest
-                  ? 'Nobody bought this one.'
-                  : highest.userId === me.id
-                    ? `✓ It is yours for ${formatCredits(highest.amount)}.`
-                    : `${highest.displayName} bought it for ${formatCredits(highest.amount)}.`}
-              </p>
+          <div className="md:panel md:p-5">
+            <section
+              aria-label="Place a bid"
+              className="max-md:fixed max-md:inset-x-0 max-md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] max-md:z-10 max-md:border-t max-md:border-line max-md:bg-panel max-md:px-4 max-md:py-3"
+            >
+              {open ? (
+                <BidControls
+                  key={item.id}
+                  match={match}
+                  increment={room.config.defaultBidIncrement}
+                  userId={me.id}
+                  live={live}
+                  closing={seconds === 0}
+                  placeBid={placeBid}
+                />
+              ) : (
+                <p className="font-medium">
+                  {!highest
+                    ? 'Nobody bought this one.'
+                    : highest.userId === me.id
+                      ? `✓ It is yours for ${formatCredits(highest.amount)}.`
+                      : `${highest.displayName} bought it for ${formatCredits(highest.amount)}.`}
+                </p>
+              )}
+            </section>
+            {mine && (
+              <section
+                className="max-md:panel max-md:p-4 md:mt-5 md:border-t md:border-line md:pt-4"
+                aria-label="Your credits"
+              >
+                <dl className="grid grid-cols-3 gap-3">
+                  {(
+                    [
+                      ['Available', mine.available],
+                      ['Your bid', mine.reserved],
+                      ['Spent', mine.spent],
+                    ] as const
+                  ).map(([label, amount]) => (
+                    <div key={label}>
+                      <dt className="text-sm text-muted">{label}</dt>
+                      <dd className="font-semibold whitespace-nowrap tabular-nums sm:text-xl">
+                        {formatCr(amount)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
             )}
-          </section>
+          </div>
         ) : (
-          <section className="panel flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-            <p className="font-medium">You are watching. Only the players can bid.</p>
-            <Link to="/dashboard" className={secondaryButton}>
+          <section className="panel space-y-4 p-4 sm:p-5">
+            <div className="flex gap-3">
+              <span className="text-muted">
+                <EyeIcon />
+              </span>
+              <div>
+                <h2 className="text-base">Spectator mode</h2>
+                <p className="text-muted">You are watching. Only the players can bid.</p>
+              </div>
+            </div>
+            <Link to="/dashboard" className={`${secondaryButton} w-full`}>
               Stop watching
             </Link>
           </section>
         )}
 
-        {seated && mine && (
-          <section className="panel p-4 sm:p-5" aria-label="Your credits">
-            <dl className="grid grid-cols-3 gap-3">
-              {(
-                [
-                  ['Available', mine.available],
-                  ['On your bid', mine.reserved],
-                  ['Spent', mine.spent],
-                ] as const
-              ).map(([label, amount]) => (
-                <div key={label}>
-                  <dt className="text-sm text-muted">{label}</dt>
-                  <dd className="font-display text-2xl font-bold tabular-nums sm:text-3xl">
-                    {formatNumber(amount)}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        )}
         {chat}
       </div>
 
-      <div className="space-y-5">
+      <div className="min-w-0 space-y-4 sm:space-y-5">
         {isHost && (
-          <section className="panel space-y-3 p-4 sm:p-5">
-            <h2 className="text-2xl">Host controls</h2>
-            <div className="flex flex-wrap gap-2">
+          <section className="panel grid gap-3 p-4 sm:p-5">
+            <h2 className="text-lg">Host controls</h2>
+            <div className="flex min-h-11 items-center justify-between gap-3">
+              <span id="pause-label">Pause auction</span>
               <button
                 type="button"
-                className={secondaryButton}
+                role="switch"
+                aria-checked={paused}
+                aria-labelledby="pause-label"
+                className="group grid min-h-11 w-14 place-items-center disabled:opacity-60"
                 disabled={busy}
                 onClick={() => control.mutate({ path: 'pause', body: { paused: !paused } })}
               >
-                {paused ? 'Resume' : 'Pause'}
+                <span className="flex h-7 w-12 items-center rounded-full border border-field-line bg-raised p-0.5 transition-colors group-aria-checked:bg-accent">
+                  <span className="size-5.5 rounded-full bg-text transition-transform group-aria-checked:translate-x-5" />
+                </span>
               </button>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p>Skip this item</p>
+                <p className="text-sm text-muted">Possible until someone bids on it.</p>
+              </div>
               <button
                 type="button"
                 className={secondaryButton}
+                aria-label="Skip item"
                 disabled={busy || paused || !open || Boolean(highest)}
                 onClick={() => control.mutate({ path: 'skip', body: { matchItemId: item.id } })}
               >
-                Skip item
+                Skip
               </button>
-              <ConfirmButton
-                label="End auction"
-                title="End the auction?"
-                confirmLabel="End auction"
-                cancelLabel="Keep playing"
-                disabled={busy || match.ending}
-                onConfirm={() => control.mutate({ path: 'end' })}
-              >
-                {open
-                  ? 'This item finishes normally. The items after it will not be offered.'
-                  : 'The remaining items will not be offered.'}
-              </ConfirmButton>
             </div>
-            <p className="text-sm text-muted">An item can be skipped until someone bids on it.</p>
+            <ConfirmButton
+              label="End auction"
+              title="End the auction?"
+              confirmLabel="End auction"
+              cancelLabel="Keep playing"
+              className={`${dangerButton} w-full`}
+              disabled={busy || match.ending}
+              onConfirm={() => control.mutate({ path: 'end' })}
+            >
+              {open
+                ? 'This item finishes normally. The items after it will not be offered.'
+                : 'The remaining items will not be offered.'}
+            </ConfirmButton>
           </section>
         )}
         {failed && <Notice kind="bad">{messageFor(failed)}</Notice>}
         <section className="panel p-4 sm:p-5">
-          <h2 className="text-2xl">Players</h2>
+          <h2 className="text-lg">Players ({players.length})</h2>
           {room.spectatorCount > 0 && (
             <p className="text-sm text-muted">
               {room.spectatorCount} {room.spectatorCount === 1 ? 'person is' : 'people are'}{' '}
               watching.
             </p>
           )}
-          <ul className="mt-1 divide-y divide-line">
+          <ul className="mt-1">
             {players.map((player) => (
               <Player
                 key={player.userId}
@@ -284,15 +335,20 @@ export function AuctionRoom({
           </ul>
         </section>
         <section className="panel p-4 sm:p-5">
-          <h2 className="text-2xl">Bids on this item</h2>
+          <h2 className="text-lg">Bids on this item</h2>
           {bids.length === 0 ? (
             <p className="mt-2 text-muted">No bids{open && ' yet'}.</p>
           ) : (
             <ol className="mt-1 divide-y divide-line">
               {bids.slice(0, 8).map((bid) => (
-                <li key={bid.id} className="flex justify-between gap-3 py-2">
+                <li key={bid.id} className="flex items-baseline gap-3 py-2.5">
                   <span className="truncate">{nameOf(bid)}</span>
-                  <span className="font-semibold tabular-nums">{formatNumber(bid.amount)}</span>
+                  <strong className="font-semibold whitespace-nowrap tabular-nums">
+                    {formatCr(bid.amount)}
+                  </strong>
+                  <span className="ml-auto text-sm whitespace-nowrap text-muted">
+                    {ago(bid.acceptedAt, now)}
+                  </span>
                 </li>
               ))}
             </ol>
@@ -300,8 +356,8 @@ export function AuctionRoom({
         </section>
         {seated && room.config.allowSpectators && room.joinCode && (
           <section className="panel p-4 sm:p-5">
-            <p className="mb-3 font-medium">Friends can watch with this code.</p>
             <ShareCode code={room.joinCode} />
+            <p className="mt-2 text-sm text-muted">Friends can watch with this code.</p>
           </section>
         )}
         {seated && (

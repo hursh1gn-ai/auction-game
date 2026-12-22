@@ -22,7 +22,7 @@ export function Dialog({
       onClose={onClose}
       className="panel m-auto max-h-[90dvh] w-[min(28rem,calc(100vw-2rem))] space-y-4 overflow-y-auto p-6 text-text backdrop:bg-black/70"
     >
-      <h2 id={titleId} className="text-3xl break-words">
+      <h2 id={titleId} className="text-xl break-words">
         {title}
       </h2>
       {children}
